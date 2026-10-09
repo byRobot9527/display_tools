@@ -32,3 +32,14 @@ npm run dev
 ```bash
 npm run build
 ```
+
+## 腾讯云 CloudBase 部署
+
+这是基于 Vite 的静态前端项目，CloudBase 构建配置应使用仓库根目录（包含 `package.json` 的目录），而不是 `dist`：
+
+- Node.js：20
+- 安装命令：`npm ci`
+- 构建命令：`npm run build`
+- 构建输出目录：`dist`
+
+`dist` 是构建生成的部署产物，不是源码目录。不要将 `node_modules` 或 `dist` 提交到仓库；每次部署应在 Linux 构建环境中重新安装依赖并构建。
