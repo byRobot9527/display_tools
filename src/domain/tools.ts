@@ -46,6 +46,15 @@ export const toolDefinitions: ToolDefinition[] = [
     status: 'planned',
   },
   {
+    id: 'goa-timing',
+    name: 'GOA时序生成器',
+    description: '输入分辨率与 VBP/VFP 自动计算 1H 时间，配置 STV/ESTV/CLK 信号参数并绘制整帧 GOA 时序图。',
+    category: '显示工程',
+    status: 'ready',
+    version: 'v1.0.0',
+    path: '/tools/goa-timing',
+  },
+  {
     id: 'gamma-curve-lookup',
     name: 'Gamma曲线速查',
     description: '根据亮度节点和 Gamma 值绘制灰阶-绝对亮度曲线，并查询测量亮度或灰阶的节点交点。',

@@ -7,6 +7,7 @@ import BaseConverterView from './tools/base-converter/BaseConverterView.vue'
 import ScientificCalculatorView from './tools/scientific-calculator/ScientificCalculatorView.vue'
 import ImageGeneratorView from './tools/image-generator/ImageGeneratorView.vue'
 import GammaCurveLookupView from './tools/gamma-curve-lookup/GammaCurveLookupView.vue'
+import GoaTimingView from './tools/goa-timing/GoaTimingView.vue'
 import './styles.css'
 
 const router = createRouter({
@@ -18,6 +19,7 @@ const router = createRouter({
     { path: '/tools/scientific-calculator', component: ScientificCalculatorView },
     { path: '/tools/image-generator', component: ImageGeneratorView },
     { path: '/tools/gamma-curve-lookup', component: GammaCurveLookupView },
+    { path: '/tools/goa-timing', component: GoaTimingView },
   ],
 })
 

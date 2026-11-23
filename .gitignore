@@ -1,2 +1,5 @@
 node_modules/
 dist/
+
+.workbuddy/
+参考资料/
