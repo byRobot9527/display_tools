@@ -18,7 +18,6 @@ const error = ref('')
 const history = ref<HistoryItem[]>([])
 const showAdvanced = ref(false)
 const advancedFunctions: { name: AdvancedFunction; label: string }[] = [
-  { name: 'sqrt', label: '√x' },
   { name: 'sin', label: 'sin' },
   { name: 'cos', label: 'cos' },
   { name: 'tan', label: 'tan' },
@@ -226,13 +225,13 @@ onBeforeUnmount(() => {
           <p v-if="error" class="input-error" role="alert">{{ error }}</p>
         </div>
         <div class="calculator-keypad">
-          <button type="button" @click="percentage">%</button>
+          <button type="button" @click="pressKey('(')">(</button>
+          <button type="button" @click="pressKey(')')">)</button>
           <button type="button" @click="clearEntry">CE</button>
           <button type="button" @click="clear">C</button>
-          <button type="button" @click="backspace">⌫</button>
-          <button type="button" @click="reciprocal">¹⁄ₓ</button>
           <button type="button" @click="square">x²</button>
-          <button type="button" @click="squareRoot">²√x</button>
+          <button type="button" @click="reciprocal">¹⁄ₓ</button>
+          <button type="button" @click="backspace">⌫</button>
           <button type="button" @click="pressKey('/')">÷</button>
           <button type="button" @click="pressKey('7')">7</button>
           <button type="button" @click="pressKey('8')">8</button>
@@ -256,6 +255,8 @@ onBeforeUnmount(() => {
         </button>
         <div v-if="showAdvanced" class="advanced-functions">
           <button type="button" @click="power">xʸ</button>
+          <button type="button" @click="percentage">%</button>
+          <button type="button" @click="squareRoot">²√x</button>
           <button v-for="item in advancedFunctions" :key="item.name" type="button" @click="useAdvancedFunction(item.name)">
             {{ item.label }}
           </button>

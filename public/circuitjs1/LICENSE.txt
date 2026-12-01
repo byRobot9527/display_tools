@@ -1,0 +1,36 @@
+CircuitJS1 - Electronic Circuit Simulator in the Browser
+==========================================================
+
+Original program: Copyright (C) Paul Falstad
+GWT browser port: Copyright (C) Iain Sharp (lushprojects.com)
+https://github.com/pfalstad/circuitjs1
+
+This program is free software; you can redistribute it and/or modify
+it under the terms of the GNU General Public License as published by
+the Free Software Foundation; either version 2 of the License, or
+(at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE.  See the
+GNU General Public License for more details.
+
+The full text of the GNU General Public License version 2 is available at:
+https://www.gnu.org/licenses/old-licenses/gpl-2.0.txt
+
+----------------------------------------------------------------------
+本目录内容说明
+----------------------------------------------------------------------
+
+circuitjs.html          旧版 GWT 应用入口页
+lz-string.min.js        压缩/解压库 (MIT, (c) 2013 pieroxy)
+circuitjs1/             从 falstad.com/circuit/ 获取的 GWT 编译产物
+  circuitjs1.nocache.js   GWT selection script
+  *.cache.js              5 个浏览器 permutation 编译产物
+  circuits/*.txt          278 个内置示例电路
+  setuplist.txt           示例电路索引
+  gwt/clean/clean.css     GWT 基础样式
+font/                   fontello 图标字体
+
+这些是编译后的静态文件，按原始目录结构存放，作为独立子应用通过
+iframe 嵌入本站的电路仿真工具页面。原始 GWT Java 源码见上方 GitHub 仓库。

@@ -41,9 +41,11 @@ export const toolDefinitions: ToolDefinition[] = [
   {
     id: 'image-converter',
     name: '图片格式转换器',
-    description: '转换常见图片格式，并为后续压缩和尺寸处理预留入口。',
+    description: '批量转换 JPG、PNG、BMP、WebP 等图片格式，支持强制输出分辨率和目录批量写入。',
     category: '图像处理',
-    status: 'planned',
+    status: 'ready',
+    version: 'v1.0.0',
+    path: '/tools/image-converter',
   },
   {
     id: 'goa-timing',
@@ -53,6 +55,15 @@ export const toolDefinitions: ToolDefinition[] = [
     status: 'ready',
     version: 'v1.0.0',
     path: '/tools/goa-timing',
+  },
+  {
+    id: 'circuit-simulator',
+    name: '电路仿真器',
+    description: 'CircuitJS1 本地化完整版：约 120 种元件、200+ 示例电路、多通道示波器与频谱分析。',
+    category: '显示工程',
+    status: 'ready',
+    version: 'v2.1.0',
+    path: '/tools/circuit-simulator',
   },
   {
     id: 'gamma-curve-lookup',
