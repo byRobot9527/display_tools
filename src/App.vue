@@ -41,7 +41,7 @@ watch(widthMode, (mode) => {
       <nav class="site-nav" aria-label="主导航">
         <RouterLink to="/">工具中心</RouterLink>
         <RouterLink to="/blog">技术博客</RouterLink>
-        <label class="width-switch" title="切换页面内容宽度：紧凑为最初的定宽排版，自适应会随浏览器窗口伸缩">
+        <label class="width-switch" title="切换页面内容宽度：紧凑为固定宽度，自适应随浏览器窗口伸缩，铺满占满窗口">
           <span aria-hidden="true">⤢</span>
           <select v-model="widthMode" aria-label="页面宽度">
             <option v-for="mode in widthModes" :key="mode.value" :value="mode.value">{{ mode.label }}</option>

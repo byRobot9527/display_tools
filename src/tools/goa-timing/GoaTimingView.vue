@@ -1097,7 +1097,7 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
                     <label>上升沿 H<input v-model.number="signal.riseH" type="number" min="0" step="1" /></label>
                     <label>H 内偏移 us<input v-model.number="signal.riseUs" type="number" min="0" step="0.1" /></label>
                   </div>
-                  <p class="goa-hint">在一个周期内填下降沿与上升沿位置（相对每行 Hsync 的 H + us），两者谁先到即决定帧首电平；整帧按周期重复。比填「低电平宽度 + 首沿」更直观。</p>
+                  <p class="goa-hint">在一个周期内填下降沿与上升沿位置（相对每行 Hsync 的 H + us），两者谁先到即决定帧首电平；整帧按周期重复。</p>
                 </template>
               </div>
             </div>
