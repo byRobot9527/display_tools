@@ -1,4 +1,4 @@
-export type SignalKind = 'stv' | 'estv' | 'clk'
+export type SignalKind = 'stv' | 'estv' | 'clk' | 'vgh' | 'vgl'
 
 export interface FrameConfig {
   /** H 方向分辨率（不参与 1H 计算，仅作记录） */
@@ -72,6 +72,8 @@ export const KIND_LABELS: Record<SignalKind, string> = {
   stv: 'STV · 逐个脉冲',
   estv: 'ESTV · 均匀多脉冲',
   clk: 'CLK · 周期时钟',
+  vgh: 'VGH · 恒高',
+  vgl: 'VGL · 恒低',
 }
 
 export const SIGNAL_COLORS = [
@@ -113,6 +115,10 @@ export function frameTimeUs(cfg: FrameConfig): number {
 
 export function createSignal(id: number, kind: SignalKind, name: string, color: string): GoSignal {
   const base: GoSignal = { id, name, kind, color, enabled: true, startHigh: false }
+  // 恒定电平信号：整帧保持高或低，无需时序参数
+  if (kind === 'vgh' || kind === 'vgl') {
+    return { ...base, kind, startHigh: kind === 'vgh' }
+  }
   if (kind === 'stv') {
     return { ...base, kind, pulses: [{ firstH: 0, firstUs: 0.5, secondH: 1, secondUs: 0.5 }] }
   }
@@ -231,6 +237,9 @@ export function buildWaveform(signal: GoSignal, cfg: FrameConfig): { wave: Wavef
       edges.push({ timeUs: Math.max(0, first), toHigh: firstToHigh, cycle: k })
       edges.push({ timeUs: second, toHigh: secondToHigh, cycle: k })
     }
+  } else if (signal.kind === 'vgh' || signal.kind === 'vgl') {
+    // 恒定电平：无跳变沿，整帧保持 startLevel（VGH=高 / VGL=低）
+    startLevel = signal.kind === 'vgh'
   } else {
     // 周期内两个边沿：下降沿 @ fall + 上升沿 @ rise（相对每行 Hsync 的 H+us）
     // 两值取模周期得到「周期内相位」，从 t=0 起每隔 periodH 重复；
@@ -528,7 +537,9 @@ export interface GoaProject {
  */
 export function normalizeSignal(raw: unknown, index: number, hUs = 0): GoSignal {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
-  const kind: SignalKind = data.kind === 'estv' || data.kind === 'clk' ? data.kind : 'stv'
+  const kind: SignalKind = data.kind === 'estv' || data.kind === 'clk' || data.kind === 'vgh' || data.kind === 'vgl'
+    ? data.kind
+    : 'stv'
   const colorValue = typeof data.color === 'string' ? data.color : ''
   const color = /^#[0-9a-fA-F]{6}$/.test(colorValue) ? colorValue : SIGNAL_COLORS[index % SIGNAL_COLORS.length]
   const signal: GoSignal = {
@@ -561,6 +572,9 @@ export function normalizeSignal(raw: unknown, index: number, hUs = 0): GoSignal 
     signal.pulseCount = numOr(data.pulseCount, 4)
     signal.widthH = numOr(data.widthH, 1)
     signal.widthUs = numOr(data.widthUs, 0.2)
+  } else if (kind === 'vgh' || kind === 'vgl') {
+    // 恒定电平由类型决定，忽略历史遗留的时序字段
+    signal.startHigh = kind === 'vgh'
   } else {
     signal.periodH = numOr(data.periodH, 4)
     // 新版字段：周期内上升沿 / 下降沿的 H+us

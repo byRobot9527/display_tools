@@ -13,6 +13,11 @@
 body { margin: 0; min-width: 320px; }
 button, input { font: inherit; }
 button { cursor: pointer; }
+/* 键盘焦点可见：所有交互控件统一轮廓，不依赖颜色单独传达（WCAG 2.4.7 / 2.4.11） */
+button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, a:focus-visible {
+  outline: 2px solid #6ee7d2;
+  outline-offset: 2px;
+}
 
 .app-shell { min-height: 100vh; background: radial-gradient(circle at 70% -10%, #1a365d 0, #0b1220 38rem); }
 /* 紧凑 = 定宽居中排版；铺满 = 几乎不留边距 */
@@ -292,6 +297,10 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-project-name input:focus { border-color: #6ee7d2; }
 .goa-project-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
 .goa-project-actions .secondary-button { padding: 8px 6px; font-size: 11px; }
+.goa-stash-row { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.goa-stash-row .secondary-button { padding: 7px 10px; font-size: 11px; white-space: nowrap; }
+.goa-stash-button { border-color: rgba(110, 231, 210, .45); color: #6ee7d2; }
+.goa-stash-time { color: #71839d; font-size: 10px; line-height: 1.4; }
 .goa-hidden-input { display: none; }
 
 .goa-signal-list { display: flex; flex: 1 1 0; flex-direction: column; gap: 8px; min-height: 120px; overflow-y: auto; padding-right: 2px; }
@@ -302,7 +311,8 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-signal-card.is-drop-target { border-color: #6ee7d2; }
 .goa-signal-card.is-drop-target.is-before { box-shadow: 0 -2px 0 #6ee7d2; }
 .goa-signal-card.is-drop-target.is-after { box-shadow: 0 2px 0 #6ee7d2; }
-.goa-signal-header { display: flex; align-items: center; gap: 7px; padding: 8px 9px; cursor: pointer; }
+.goa-signal-header { display: flex; align-items: center; gap: 7px; padding: 10px 9px; cursor: pointer; border-radius: 8px; transition: background .12s; }
+.goa-signal-header:hover { background: rgba(110, 231, 210, .05); }
 .goa-signal-header input[type="checkbox"] { width: 14px; height: 14px; flex: 0 0 14px; margin: 0; accent-color: #6ee7d2; }
 .goa-drag-handle { flex: 0 0 auto; color: #5c6d86; font-size: 14px; cursor: grab; line-height: 1; user-select: none; }
 .goa-drag-handle:active { cursor: grabbing; }
@@ -312,7 +322,11 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-color-input::-webkit-color-swatch { border: 0; border-radius: 2px; }
 .goa-name-input { flex: 1; min-width: 0; border: 0; outline: 0; color: #dbe5f5; background: transparent; font-size: 13px; }
 .goa-kind-tag { flex: 0 0 auto; color: #71839d; font-size: 10px; white-space: nowrap; }
-.goa-chevron { flex: 0 0 auto; color: #5c6d86; font-size: 10px; }
+.goa-kind-tag.kind-vgh { color: #f2c879; }
+.goa-kind-tag.kind-vgl { color: #8bb8ff; }
+.goa-chevron { flex: 0 0 auto; display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 5px; color: #9babbe; background: transparent; font-size: 15px; line-height: 1; transition: transform .15s ease, color .12s, background .12s; }
+.goa-signal-header:hover .goa-chevron { color: #6ee7d2; background: rgba(110, 231, 210, .12); }
+.goa-chevron.is-open { transform: rotate(90deg); color: #6ee7d2; }
 .goa-delete-button, .goa-mini-delete { flex: 0 0 auto; padding: 2px 6px; border: 0; color: #f99a9a; background: transparent; font-size: 16px; line-height: 1; }
 .goa-signal-body { padding: 4px 10px 12px; border-top: 1px solid rgba(42, 59, 84, .6); }
 .goa-signal-topbar { display: flex; align-items: end; gap: 8px; padding-top: 10px; }
@@ -325,6 +339,12 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-order-button:not(:disabled):hover { border-color: #6ee7d2; color: #6ee7d2; }
 .goa-polarity-hint { margin-top: 8px; }
 .goa-clk-polarity { flex: 1; min-width: 0; padding-bottom: 7px; color: #71839d; font-size: 11px; }
+.goa-constant-level { display: flex; align-items: center; gap: 10px; margin-top: 10px; padding: 10px 12px; border: 1px solid #2a3b54; border-radius: 7px; background: rgba(13, 25, 41, .55); color: #98a8bf; font-size: 11px; line-height: 1.5; }
+.goa-constant-level.is-high { border-color: rgba(242, 200, 121, .32); }
+.goa-constant-level.is-low { border-color: rgba(139, 184, 255, .32); }
+.goa-constant-badge { flex: 0 0 auto; padding: 3px 8px; border-radius: 5px; font-family: Consolas, monospace; font-size: 11px; font-weight: 600; }
+.goa-constant-level.is-high .goa-constant-badge { color: #f2c879; background: rgba(242, 200, 121, .14); }
+.goa-constant-level.is-low .goa-constant-badge { color: #8bb8ff; background: rgba(139, 184, 255, .14); }
 .goa-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 10px; }
 .goa-pulse-row { display: grid; grid-template-columns: 56px repeat(4, minmax(0, 1fr)) 24px; gap: 6px; align-items: end; padding-top: 10px; }
 .goa-pulse-row label { display: flex; flex-direction: column; gap: 4px; color: #71839d; font-size: 10px; }
@@ -334,7 +354,8 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-chart-card { min-width: 0; padding: 22px; border: 1px solid #24344b; border-radius: 12px; background: rgba(18, 31, 50, .72); }
 .goa-view-bar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
 .goa-view-bar .secondary-button, .goa-view-bar .primary-button { padding: 8px 12px; font-size: 12px; }
-.goa-export { margin-left: auto; }
+.goa-export-group { display: flex; align-items: center; gap: 8px; margin-left: auto; padding-left: 14px; border-left: 1px solid #2a3b54; }
+.goa-export-label { color: #71839d; font-size: 11px; white-space: nowrap; }
 .goa-display-bar { margin-bottom: 14px; padding: 12px; border: 1px solid #2a3b54; border-radius: 7px; background: rgba(13, 25, 41, .55); }
 .goa-display-row { display: flex; align-items: center; flex-wrap: wrap; gap: 6px; color: #98a8bf; font-size: 11px; }
 .goa-display-row + .goa-display-row { margin-top: 8px; }
@@ -401,6 +422,8 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
   .goa-layout { grid-template-columns: 1fr; }
   .goa-project-actions { grid-template-columns: 1fr; }
   .goa-view-bar label { flex: 1 1 110px; }
-  .goa-export { margin-left: 0; width: 100%; }
+  .goa-export-group { margin-left: 0; width: 100%; padding-left: 0; border-left: 0; border-top: 1px solid #2a3b54; padding-top: 10px; }
+  .goa-export-group .goa-export { flex: 1; }
+  .goa-stash-row { flex-wrap: wrap; }
   .goa-measure-row { grid-template-columns: 1fr; gap: 2px; }
 }

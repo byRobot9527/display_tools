@@ -28,6 +28,7 @@ import {
 } from './goa-timing'
 
 const STORAGE_KEY = 'goa-timing-config-v1'
+const STASH_KEY = 'goa-timing-stash-v1'
 
 const frame = ref<FrameConfig>({ resH: 1290, resV: 2772, refreshRate: 120, vbp: 20, vfp: 664 })
 const signals = ref<GoSignal[]>(presetSignals())
@@ -38,6 +39,7 @@ const newSignalName = ref('')
 const newSignalKind = ref<SignalKind>('stv')
 const projectName = ref('GOA 时序项目')
 const projectMessage = ref('')
+const stashTime = ref('')
 const fileInput = ref<HTMLInputElement | null>(null)
 let messageTimer: ReturnType<typeof setTimeout> | undefined
 
@@ -737,6 +739,50 @@ function showProjectMessage(text: string) {
   messageTimer = setTimeout(() => { projectMessage.value = '' }, 6000)
 }
 
+function formatStashTime(iso: string): string {
+  const date = new Date(iso)
+  if (Number.isNaN(date.getTime())) return ''
+  const p = (n: number) => String(n).padStart(2, '0')
+  return `${p(date.getMonth() + 1)}-${p(date.getDate())} ${p(date.getHours())}:${p(date.getMinutes())}:${p(date.getSeconds())}`
+}
+
+function loadStashTime() {
+  try {
+    const raw = localStorage.getItem(STASH_KEY)
+    if (!raw) { stashTime.value = ''; return }
+    const parsed = JSON.parse(raw) as { savedAt?: string }
+    stashTime.value = typeof parsed.savedAt === 'string' ? formatStashTime(parsed.savedAt) : ''
+  } catch {
+    stashTime.value = ''
+  }
+}
+
+/** 手动暂存：把当前参数写入独立快照，刷新后即使自动保存被清也能据此恢复 */
+function stashParams() {
+  try {
+    const snapshot = makeProject(projectName.value, frame.value, signals.value, display.value, hWidth.value)
+    localStorage.setItem(STASH_KEY, JSON.stringify(snapshot))
+    stashTime.value = formatStashTime(snapshot.savedAt)
+    showProjectMessage(`已暂存 ${stashTime.value}，刷新页面后点「恢复暂存」即可还原`)
+  } catch {
+    showProjectMessage('暂存失败：浏览器拒绝写入本地存储')
+  }
+}
+
+/** 恢复手动暂存的快照 */
+function restoreStash() {
+  try {
+    const raw = localStorage.getItem(STASH_KEY)
+    if (!raw) { showProjectMessage('暂无暂存记录'); return }
+    const project = normalizeProject(JSON.parse(raw))
+    if (!project) { showProjectMessage('暂存记录已损坏，无法恢复'); return }
+    applyProject(project, false)
+    showProjectMessage(`已恢复 ${stashTime.value || '暂存'}的参数`)
+  } catch {
+    showProjectMessage('恢复暂存失败：暂存记录无法解析')
+  }
+}
+
 function saveProject() {
   const project = makeProject(projectName.value, frame.value, signals.value, display.value, hWidth.value)
   const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json;charset=utf-8' })
@@ -811,7 +857,7 @@ function addPulse(signal: GoSignal) {
 function addSignal() {
   if (signals.value.length >= 24) return
   const kind = newSignalKind.value
-  const fallback = kind === 'stv' ? 'STV' : kind === 'estv' ? 'ESTV' : 'CLK'
+  const fallback = kind === 'stv' ? 'STV' : kind === 'estv' ? 'ESTV' : kind === 'vgh' ? 'VGH' : kind === 'vgl' ? 'VGL' : 'CLK'
   const name = newSignalName.value.trim() || `${fallback}-${signals.value.length + 1}`
   const color = SIGNAL_COLORS[signals.value.length % SIGNAL_COLORS.length]
   const signal = createSignal(nextId.value++, kind, name, color)
@@ -899,6 +945,7 @@ onMounted(() => {
   } catch {
     /* 忽略本地配置读取失败 */
   }
+  loadStashTime()
   fitToWidth()
   // 容器宽度随浏览器窗口 / 页面宽度模式变化时，自动重新适应宽度（手动缩放过则不覆盖）
   if (chartWrap.value && typeof ResizeObserver !== 'undefined') {
@@ -971,7 +1018,12 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
             <button type="button" class="secondary-button" @click="openProjectFile">↑ 加载项目时序</button>
             <input ref="fileInput" type="file" accept=".json,application/json" class="goa-hidden-input" @change="onProjectFileChange" />
           </div>
-          <p class="goa-hint">保存为 .json 文件，包含帧参数、信号顺序 / 颜色 / 起始电平 / 波形参数与显示分段；下次加载即可完整还原。</p>
+          <div class="goa-stash-row">
+            <button type="button" class="secondary-button goa-stash-button" @click="stashParams">暂存参数</button>
+            <button type="button" class="secondary-button" :disabled="!stashTime" @click="restoreStash">恢复暂存</button>
+            <span class="goa-stash-time">{{ stashTime ? `最近暂存 ${stashTime}` : '尚未暂存' }}</span>
+          </div>
+          <p class="goa-hint">保存为 .json 文件，可跨设备分享；「暂存参数」在本机留存一份快照，刷新后点「恢复暂存」即可还原，适合临时调参防丢失。</p>
         </div>
 
         <div class="goa-panel">
@@ -1035,25 +1087,33 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
                 <input v-model="signal.enabled" type="checkbox" :aria-label="`${signal.name} 启用`" @click.stop />
                 <input v-model="signal.color" type="color" class="goa-color-input" :aria-label="`${signal.name} 颜色`" @click.stop />
                 <input v-model="signal.name" type="text" class="goa-name-input" :aria-label="`${signal.name} 名称`" @click.stop />
-                <span class="goa-kind-tag">{{ KIND_LABELS[signal.kind] }}</span>
-                <span class="goa-chevron">{{ expandedIds.includes(signal.id) ? '▾' : '▸' }}</span>
+                <span class="goa-kind-tag" :class="`kind-${signal.kind}`">{{ KIND_LABELS[signal.kind] }}</span>
+                <button
+                  type="button"
+                  class="goa-chevron"
+                  :class="{ 'is-open': expandedIds.includes(signal.id) }"
+                  :aria-label="`${expandedIds.includes(signal.id) ? '收起' : '展开'} ${signal.name} 参数`"
+                  :aria-expanded="expandedIds.includes(signal.id)"
+                  @click.stop="toggleExpand(signal.id)"
+                >▸</button>
                 <button type="button" class="goa-delete-button" :aria-label="`删除 ${signal.name}`" @click.stop="removeSignal(signal.id)">×</button>
               </div>
 
               <div v-if="expandedIds.includes(signal.id)" class="goa-signal-body">
                 <div class="goa-signal-topbar">
-                  <label v-if="signal.kind !== 'clk'" class="goa-start-level">起始电平
+                  <label v-if="signal.kind === 'stv' || signal.kind === 'estv'" class="goa-start-level">起始电平
                     <select v-model="signal.startHigh">
                       <option :value="false">低 VGL（默认）</option>
                       <option :value="true">高 VGH（反向）</option>
                     </select>
                   </label>
-                  <span v-else class="goa-clk-polarity">CLK 极性由沿先后决定</span>
+                  <span v-else-if="signal.kind === 'clk'" class="goa-clk-polarity">CLK 极性由沿先后决定</span>
+                  <span v-else class="goa-clk-polarity">恒定电平，无跳变沿</span>
                   <span class="goa-order-info">{{ signalIndex + 1 }} / {{ signals.length }}</span>
                   <button type="button" class="goa-order-button" :disabled="signalIndex === 0" title="上移" @click="moveSignal(signalIndex, -1)">↑</button>
                   <button type="button" class="goa-order-button" :disabled="signalIndex === signals.length - 1" title="下移" @click="moveSignal(signalIndex, 1)">↓</button>
                 </div>
-                <p v-if="signal.kind !== 'clk'" class="goa-hint goa-polarity-hint">
+                <p v-if="signal.kind === 'stv' || signal.kind === 'estv'" class="goa-hint goa-polarity-hint">
                   起始{{ signal.startHigh ? '高电平：第一个沿为下降沿，脉冲 / 有效段为低电平' : '低电平：第一个沿为上升沿，脉冲 / 有效段为高电平' }}。极性切换后下面的沿标签会同步变化。
                 </p>
 
@@ -1081,7 +1141,7 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
                   <p class="goa-hint">第 k 个脉冲首沿 = 首个{{ signal.startHigh ? '下降沿' : '上升沿' }} + k × 间隔，均匀分布。</p>
                 </template>
 
-                <template v-else>
+                <template v-else-if="signal.kind === 'clk'">
                   <div class="goa-field-grid">
                     <label>周期（H）
                       <select v-model.number="signal.periodH">
@@ -1099,6 +1159,13 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
                   </div>
                   <p class="goa-hint">在一个周期内填下降沿与上升沿位置（相对每行 Hsync 的 H + us），两者谁先到即决定帧首电平；整帧按周期重复。</p>
                 </template>
+
+                <template v-else>
+                  <div class="goa-constant-level" :class="signal.kind === 'vgh' ? 'is-high' : 'is-low'">
+                    <span class="goa-constant-badge">{{ signal.kind === 'vgh' ? 'VGH' : 'VGL' }}</span>
+                    <span>整帧恒定为{{ signal.kind === 'vgh' ? '高电平' : '低电平' }}，无跳变沿，无需设置时序参数。</span>
+                  </div>
+                </template>
               </div>
             </div>
           </div>
@@ -1109,6 +1176,8 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
               <option value="stv">STV · 逐个脉冲</option>
               <option value="estv">ESTV · 均匀多脉冲</option>
               <option value="clk">CLK · 周期时钟</option>
+              <option value="vgh">VGH · 恒高电平</option>
+              <option value="vgl">VGL · 恒低电平</option>
             </select>
             <button type="button" class="secondary-button" :disabled="signals.length >= 24" @click="addSignal">添加</button>
           </div>
@@ -1155,8 +1224,11 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
             @click="showEdgeAnnotations = !showEdgeAnnotations"
           >{{ showEdgeAnnotations ? '隐藏边沿偏移' : '显示边沿偏移' }}</button>
           <span class="goa-zoom-level">每 H {{ hWidth.toFixed(1) }} px · {{ showLabels ? '已显示行号' : '放大后显示行号' }}</span>
-          <button type="button" class="secondary-button goa-export" @click="exportWaveDrom">导出 WaveDrom</button>
-          <button type="button" class="primary-button goa-export" @click="exportPng">导出 PNG</button>
+          <div class="goa-export-group" role="group" aria-label="导出时序图">
+            <span class="goa-export-label">导出</span>
+            <button type="button" class="secondary-button goa-export" @click="exportWaveDrom">WaveDrom</button>
+            <button type="button" class="primary-button goa-export" @click="exportPng">PNG</button>
+          </div>
         </div>
 
         <div class="goa-measure-panel" :class="{ 'is-active': measureOn }">
