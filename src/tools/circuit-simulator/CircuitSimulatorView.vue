@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onBeforeUnmount, onMounted, ref } from 'vue'
 
-// 与 falstad 官网同步的原版本体：原生中文词条 + 首页同款 LRC 电路（自带示波器）
+// 默认加载 LRC 电路，自带示波器波形
 const appUrl = '/circuitjs1/circuitjs.html?lang=zh&startCircuit=lrc.txt'
 
 const frame = ref<HTMLIFrameElement | null>(null)
@@ -59,7 +59,7 @@ onBeforeUnmount(() => {
       <div>
         <p class="eyebrow">CIRCUIT SIMULATOR</p>
         <h1>电路<span>仿真器</span></h1>
-        <p>与 falstad 官网同步的 CircuitJS1 原版本体：200+ 示例电路、多通道示波器与频谱分析，全部在浏览器内运行。</p>
+        <p>在浏览器内搭建电路、运行仿真、观察波形，内置常用元器件与示例电路。</p>
       </div>
       <div class="simulator-actions">
         <button type="button" class="secondary-button" @click="reload">↻ 重载</button>
@@ -75,7 +75,7 @@ onBeforeUnmount(() => {
         ref="frame"
         class="simulator-frame"
         :src="appUrl"
-        title="CircuitJS1 电路仿真器"
+        title="电路仿真器"
         allowfullscreen
         @load="onFrameLoad"
       ></iframe>
@@ -84,23 +84,18 @@ onBeforeUnmount(() => {
     </div>
 
     <div class="simulator-tips">
-      <strong>示波器</strong>
+      <strong>操作说明</strong>
       <span>
-        这里加载的是与 falstad 官网一致的 <b>CircuitJS1 原版本体</b>（原生中文词条），默认打开官网同款 <code>LRC 电路</code>，画布下方自带示波器波形。
-        每个示波器左下角的 <b>齿轮按钮</b>可打开通道设置：量程、颜色、堆叠/取消堆叠、峰值显示等；
-        <code>示波器 → 全部堆叠 / 全部取消堆叠</code> 可批量切换排列方式。
-      </span>
-      <strong>原版功能速查</strong>
-      <span>
-        宽屏下右上角是 <code>重置 / RUN · Stop</code> 按钮；窄屏会自动收起为搜索框与暂停图标，功能完全一致。
         <code>绘制</code> 添加元件（电阻/电容/电感/二极管/三极管/MOSFET/运放/逻辑门/555/74 系列芯片等）；
-        <code>电路</code> 打开 200+ 内置示例；<code>选项</code> 切换电流动画、电压着色、功率显示、网格与快捷键。
+        <code>电路</code> 打开内置示例；<code>选项</code> 切换电流动画、电压着色、功率显示、网格与快捷键。
+        鼠标悬停元件可看实时状态，右键编辑参数；<b>鼠标滚轮在空白处滚动可缩放画布</b>（停在元件上则调整其参数），
+        空格键暂停/继续仿真，拖动空白处平移。
       </span>
       <span>
-        鼠标悬停元件可看实时状态，右键编辑参数；<b>鼠标滚轮在空白处滚动可缩放画布</b>（停在元件上则调整其参数），
-        空格键暂停/继续仿真，拖动空白处平移。<code>文件</code> 支持文本导入导出、URL 分享、SVG/PNG/SPICE/KiCad 导出。
+        示波器左下角的 <b>齿轮按钮</b>可设置量程、颜色、堆叠与峰值显示；
+        <code>示波器 → 全部堆叠 / 全部取消堆叠</code> 可批量切换排列方式。
+        <code>文件</code> 支持文本导入导出、URL 分享、SVG/PNG/SPICE/KiCad 导出；电路数据仅保留在浏览器内，本站不上传或存储。
       </span>
-      <span>仿真器为 GPL-2.0 开源项目的官网同步版本，版权声明见 <code>circuitjs1/LICENSE.txt</code>；电路数据仅保留在浏览器内，本站不上传或存储。</span>
     </div>
   </section>
 </template>

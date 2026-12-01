@@ -59,7 +59,7 @@ export const toolDefinitions: ToolDefinition[] = [
   {
     id: 'circuit-simulator',
     name: '电路仿真器',
-    description: 'CircuitJS1 本地化完整版：约 120 种元件、200+ 示例电路、多通道示波器与频谱分析。',
+    description: '在浏览器内搭建电路、运行仿真、观察波形，内置常用元器件与示例电路。',
     category: '显示工程',
     status: 'ready',
     version: 'v2.1.0',
