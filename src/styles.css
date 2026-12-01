@@ -324,6 +324,7 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-order-button:disabled { opacity: .35; cursor: not-allowed; }
 .goa-order-button:not(:disabled):hover { border-color: #6ee7d2; color: #6ee7d2; }
 .goa-polarity-hint { margin-top: 8px; }
+.goa-clk-polarity { flex: 1; min-width: 0; padding-bottom: 7px; color: #71839d; font-size: 11px; }
 .goa-field-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; padding-top: 10px; }
 .goa-pulse-row { display: grid; grid-template-columns: 56px repeat(4, minmax(0, 1fr)) 24px; gap: 6px; align-items: end; padding-top: 10px; }
 .goa-pulse-row label { display: flex; flex-direction: column; gap: 4px; color: #71839d; font-size: 10px; }
@@ -342,7 +343,8 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-display-row input:focus { border-color: #6ee7d2; }
 .goa-display-bar .goa-hint { margin-top: 10px; }
 .goa-zoom-level { margin-left: 6px; color: #71839d; font-size: 11px; }
-.goa-view-bar .goa-measure-button.is-active { border-color: #6ee7d2; color: #6ee7d2; background: rgba(110, 231, 210, .12); }
+.goa-view-bar .goa-measure-button.is-active,
+.goa-view-bar .secondary-button.is-active { border-color: #6ee7d2; color: #6ee7d2; background: rgba(110, 231, 210, .12); }
 .goa-measure-panel { margin-bottom: 10px; padding: 9px 12px; border: 1px solid #2a3b54; border-radius: 7px; background: rgba(13, 25, 41, .55); color: #71839d; font-size: 11px; line-height: 1.6; }
 .goa-measure-panel.is-active { border-color: rgba(110, 231, 210, .4); background: rgba(110, 231, 210, .05); }
 .goa-measure-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; padding-bottom: 9px; border-bottom: 1px solid rgba(42, 59, 84, .8); }

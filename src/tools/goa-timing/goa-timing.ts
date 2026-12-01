@@ -42,15 +42,19 @@ export interface GoSignal {
   pulseCount?: number
   widthH?: number
   widthUs?: number
-  /** clk：周期时钟；lowH / lowUs 始终表示「低电平宽度」 */
+  /** clk：周期；一个周期内上升沿 / 下降沿的位置（相对每行 Hsync 的 H + H 内 us） */
   periodH?: number
-  lowH?: number
-  lowUs?: number
+  riseH?: number
+  riseUs?: number
+  fallH?: number
+  fallUs?: number
 }
 
 export interface WaveEdge {
   timeUs: number
   toHigh: boolean
+  /** 所属周期序号：CLK/ESTV 为第几个周期，STV 为第几个脉冲；标注时周期信号只标 0 */
+  cycle?: number
 }
 
 export interface Waveform {
@@ -129,10 +133,11 @@ export function createSignal(id: number, kind: SignalKind, name: string, color: 
     kind: 'clk',
     startHigh: true,
     periodH: 4,
-    lowH: 2,
-    lowUs: 0,
-    firstEdgeH: 0,
-    firstEdgeUs: 0.6,
+    // 下降沿落在 H0+0.6us，低电平 2H → 上升沿 H2+0.6us
+    riseH: 2,
+    riseUs: 0.6,
+    fallH: 0,
+    fallUs: 0.6,
   }
 }
 
@@ -144,22 +149,22 @@ export function presetSignals(): GoSignal[] {
   }
 
   push('GSTV', 'stv', { pulses: [{ firstH: 0, firstUs: 0.5, secondH: 1, secondUs: 0.5 }] })
-  push('GCK1', 'clk', { periodH: 4, lowH: 2, lowUs: 0, firstEdgeH: 1, firstEdgeUs: 0.6 })
-  push('GCB1', 'clk', { periodH: 4, lowH: 2, lowUs: 0, firstEdgeH: 3, firstEdgeUs: 0.6 })
-  push('GCK2', 'clk', { periodH: 4, lowH: 2, lowUs: 0, firstEdgeH: 0, firstEdgeUs: 0.6 })
-  push('GCB2', 'clk', { periodH: 4, lowH: 2, lowUs: 0, firstEdgeH: 2, firstEdgeUs: 0.6 })
+  push('GCK1', 'clk', { periodH: 4, fallH: 1, fallUs: 0.6, riseH: 3, riseUs: 0.6 })
+  push('GCB1', 'clk', { periodH: 4, fallH: 3, fallUs: 0.6, riseH: 5, riseUs: 0.6 })
+  push('GCK2', 'clk', { periodH: 4, fallH: 0, fallUs: 0.6, riseH: 2, riseUs: 0.6 })
+  push('GCB2', 'clk', { periodH: 4, fallH: 2, fallUs: 0.6, riseH: 4, riseUs: 0.6 })
   push('PSTV', 'stv', { pulses: [{ firstH: 8, firstUs: 0, secondH: 10, secondUs: 0 }] })
-  push('PCK', 'clk', { periodH: 4, lowH: 1, lowUs: 1.4, firstEdgeH: 0, firstEdgeUs: 0.6 })
-  push('PCB', 'clk', { periodH: 4, lowH: 2, lowUs: 1.0, firstEdgeH: 1, firstEdgeUs: 2.0 })
+  push('PCK', 'clk', { periodH: 4, fallH: 0, fallUs: 0.6, riseH: 1, riseUs: 2.0 })
+  push('PCB', 'clk', { periodH: 4, fallH: 1, fallUs: 2.0, riseH: 4, riseUs: 0.589 })
   push('NSTV', 'stv', { pulses: [{ firstH: 12, firstUs: 0, secondH: 14, secondUs: 0 }] })
-  push('NCK', 'clk', { periodH: 4, lowH: 1, lowUs: 1.4, firstEdgeH: 2, firstEdgeUs: 0.6 })
-  push('NCB', 'clk', { periodH: 4, lowH: 2, lowUs: 1.0, firstEdgeH: 3, firstEdgeUs: 2.0 })
+  push('NCK', 'clk', { periodH: 4, fallH: 2, fallUs: 0.6, riseH: 3, riseUs: 2.0 })
+  push('NCB', 'clk', { periodH: 4, fallH: 3, fallUs: 2.0, riseH: 6, riseUs: 0.589 })
   push('HSTV', 'stv', { pulses: [{ firstH: 16, firstUs: 0, secondH: 18, secondUs: 0 }] })
-  push('HCK', 'clk', { periodH: 4, lowH: 1, lowUs: 1.4, firstEdgeH: 4, firstEdgeUs: 0.6 })
-  push('HCB', 'clk', { periodH: 4, lowH: 2, lowUs: 1.0, firstEdgeH: 5, firstEdgeUs: 2.0 })
+  push('HCK', 'clk', { periodH: 4, fallH: 4, fallUs: 0.6, riseH: 5, riseUs: 2.0 })
+  push('HCB', 'clk', { periodH: 4, fallH: 5, fallUs: 2.0, riseH: 8, riseUs: 0.589 })
   push('ESTV', 'estv', { firstEdgeH: 24, firstEdgeUs: 0.5, intervalH: 60, pulseCount: 4, widthH: 1, widthUs: 0.2 })
-  push('ECK', 'clk', { periodH: 4, lowH: 1, lowUs: 1.4, firstEdgeH: 26, firstEdgeUs: 0.6 })
-  push('ECB', 'clk', { periodH: 4, lowH: 2, lowUs: 1.0, firstEdgeH: 27, firstEdgeUs: 2.0 })
+  push('ECK', 'clk', { periodH: 4, fallH: 26, fallUs: 0.6, riseH: 27, riseUs: 2.0 })
+  push('ECB', 'clk', { periodH: 4, fallH: 27, fallUs: 2.0, riseH: 30, riseUs: 0.589 })
   return list
 }
 
@@ -171,7 +176,7 @@ export function buildWaveform(signal: GoSignal, cfg: FrameConfig): { wave: Wavef
   const edges: WaveEdge[] = []
   const at = (h: unknown, us: unknown) => nz(h) * hUs + nz(us)
   const startHigh = signal.startHigh === true
-  const startLevel = startHigh
+  let startLevel = startHigh
   /** 首沿必然跳到与起始电平相反的电平；次沿再跳回来 */
   const firstToHigh = !startHigh
   const secondToHigh = startHigh
@@ -198,8 +203,8 @@ export function buildWaveform(signal: GoSignal, cfg: FrameConfig): { wave: Wavef
       if (second > frameUs) {
         issues.push({ signalName: signal.name, message: `Pulse ${index + 1}：次沿超出帧尾，波形在帧尾被截断` })
       }
-      edges.push({ timeUs: Math.max(0, first), toHigh: firstToHigh })
-      edges.push({ timeUs: Math.min(frameUs, second), toHigh: secondToHigh })
+      edges.push({ timeUs: Math.max(0, first), toHigh: firstToHigh, cycle: index })
+      edges.push({ timeUs: Math.min(frameUs, second), toHigh: secondToHigh, cycle: index })
     })
   } else if (signal.kind === 'estv') {
     const t0 = at(signal.firstEdgeH, signal.firstEdgeUs)
@@ -223,31 +228,56 @@ export function buildWaveform(signal: GoSignal, cfg: FrameConfig): { wave: Wavef
       if (first + width > frameUs) {
         issues.push({ signalName: signal.name, message: `第 ${k + 1} 个脉冲超出帧尾，波形在帧尾被截断` })
       }
-      edges.push({ timeUs: Math.max(0, first), toHigh: firstToHigh })
-      edges.push({ timeUs: second, toHigh: secondToHigh })
+      edges.push({ timeUs: Math.max(0, first), toHigh: firstToHigh, cycle: k })
+      edges.push({ timeUs: second, toHigh: secondToHigh, cycle: k })
     }
   } else {
+    // 周期内两个边沿：下降沿 @ fall + 上升沿 @ rise（相对每行 Hsync 的 H+us）
+    // 两值取模周期得到「周期内相位」，从 t=0 起每隔 periodH 重复；
+    // 帧首电平由两个相位谁先到来决定：下降沿先到 → 高，上升沿先到 → 低。
     const periodH = Math.max(1, Math.round(nz(signal.periodH)))
     const period = periodH * hUs
-    const low = nz(signal.lowH) * hUs + nz(signal.lowUs)
-    const high = period - low
-    /** 首沿到次沿的宽度：起始高时是低电平段，起始低时是高电平段 */
-    const span = Math.max(0, Math.min(period, startHigh ? low : high))
-    if (low <= 0) {
-      issues.push({ signalName: signal.name, message: '低电平宽度 ≤ 0，时钟将保持高电平' })
+    const fallT = at(signal.fallH, signal.fallUs)
+    const riseT = at(signal.riseH, signal.riseUs)
+
+    if (Math.abs(riseT - fallT) < 1e-6) {
+      issues.push({ signalName: signal.name, message: '上升沿与下降沿重合，时钟无高低电平变化' })
     }
-    if (low >= period) {
-      issues.push({ signalName: signal.name, message: `低电平宽度 ≥ 周期（${periodH}H），时钟将保持低电平` })
+    if (riseT < 0 || fallT < 0) {
+      issues.push({ signalName: signal.name, message: '边沿位置早于帧首，已按帧首截断' })
     }
-    const t0 = at(signal.firstEdgeH, signal.firstEdgeUs)
-    for (let k = 0; ; k += 1) {
-      const firstT = t0 + k * period
-      const secondT = firstT + span
-      if (firstT >= frameUs) break
-      edges.push({ timeUs: Math.max(0, firstT), toHigh: firstToHigh })
-      if (secondT < frameUs) edges.push({ timeUs: secondT, toHigh: secondToHigh })
+    const diff = Math.abs(riseT - fallT) % period
+    if (diff < 1e-6 || Math.abs(diff - period) < 1e-6) {
+      issues.push({ signalName: signal.name, message: `边沿间隔为周期（${periodH}H）整数倍，时钟退化为恒定电平` })
+    }
+
+    // 用户填的两个边沿是「第一个周期模板」：谁先到谁是首沿，模板间隔必须 < period。
+    // 整个模板每隔 period 平移重复；为覆盖 t=0，向负方向多铺若干周期。
+    const fallFirst = fallT <= riseT
+    const firstT = fallFirst ? fallT : riseT // 首沿（模板起点）
+    const secondT = fallFirst ? riseT : fallT // 次沿
+    const firstToHigh = !fallFirst // 首沿是上升沿→跳高；下降沿→跳低
+
+    // k 从足够负开始，保证存在 ≤0 的边沿来定帧首电平
+    const kStart = -Math.ceil(firstT / period) - 1
+    let level = firstToHigh // 首周期模板起点之前的电平 = 首沿的反面
+    for (let k = kStart; ; k += 1) {
+      const firstEdge = firstT + k * period
+      const secondEdge = secondT + k * period
+      // 依次处理本周期两条边沿（first 早于 second，且都在模板内）
+      for (const [t, toHigh] of [[firstEdge, firstToHigh], [secondEdge, !firstToHigh]] as Array<[number, boolean]>) {
+        if (t <= 0) {
+          level = toHigh
+          continue
+        }
+        if (t >= frameUs) continue
+        const cycleIndex = Math.max(0, k)
+        edges.push({ timeUs: t, toHigh, cycle: cycleIndex })
+      }
+      if (firstEdge >= frameUs) break
       if (k > totalLines(cfg) * 2 + 10) break
     }
+    startLevel = level
   }
 
   edges.sort((a, b) => a.timeUs - b.timeUs)
@@ -408,6 +438,74 @@ export function buildColumns(cfg: FrameConfig, display: DisplayConfig): DisplayC
 }
 
 /* ------------------------------------------------------------------ *
+ * WaveDrom 导出：把折叠预览映射成 WaveJSON（每字符 = 一个 H 内的子时隙）
+ * ------------------------------------------------------------------ */
+
+export interface WaveDromOptions {
+  /** 每个 H 细分成几个采样时隙（越大越能表达 H 内 us 偏移），默认 8 */
+  sub: number
+}
+
+/**
+ * 生成可在 wavedrom.com 直接渲染的 WaveJSON 对象。
+ * 时间轴 = 折叠后的可见 H 列；每列细分为 sub 个子时隙，取子时隙中心电平生成 0/1；
+ * 连续相同值折叠为 '.'；省略列用一个 '|' 时间间隙表示。
+ */
+export function buildWaveDrom(
+  signals: GoSignal[],
+  cfg: FrameConfig,
+  display: DisplayConfig,
+  options: WaveDromOptions = { sub: 8 },
+): Record<string, unknown> {
+  const hUs = lineTimeUs(cfg)
+  const columns = buildColumns(cfg, display)
+  const sub = Math.max(1, Math.min(32, Math.round(options.sub) || 8))
+  const enabled = signals.filter((signal) => signal.enabled)
+  const waves = enabled.map((signal) => buildWaveform(signal, cfg).wave)
+
+  // 构造采样时刻序列：每个 h 列给 sub 个时刻，每个 gap 列给一个 | 占位
+  const slots: Array<{ t: number | null }> = []
+  for (const column of columns) {
+    if (column.type === 'gap') {
+      slots.push({ t: null })
+      continue
+    }
+    const startH = column.h ?? 0
+    for (let s = 0; s < sub; s += 1) {
+      slots.push({ t: (startH + (s + 0.5) / sub) * hUs })
+    }
+  }
+
+  const signalLanes = enabled.map((signal, index) => {
+    const wave = waves[index]
+    let prev: boolean | null = null
+    let waveStr = ''
+    for (const slot of slots) {
+      if (slot.t === null) {
+        waveStr += '|'
+        prev = null
+        continue
+      }
+      const level = levelAt(wave, slot.t)
+      if (prev !== null && level === prev) waveStr += '.'
+      else waveStr += level ? '1' : '0'
+      prev = level
+    }
+    return { name: signal.name, wave: waveStr }
+  })
+
+  const columnsShown = columns.filter((column) => column.type === 'h').length
+  const head = {
+    text: `GOA 时序 · ${Math.round(nz(cfg.resH))}×${Math.round(nz(cfg.resV))} @ ${Math.round(nz(cfg.refreshRate))}Hz · 1H≈${hUs.toFixed(3)}us`,
+    tick: 0,
+  }
+  const foot = {
+    text: `显示 ${columnsShown} 个 H（其余折叠为 |）· 每 H 细分 ${sub} 格 · 帧 ${(frameTimeUs(cfg) / 1000).toFixed(3)}ms`,
+  }
+  return { signal: signalLanes, head, foot }
+}
+
+/* ------------------------------------------------------------------ *
  * 项目时序文件：保存 / 加载 / 旧版本数据兼容
  * ------------------------------------------------------------------ */
 
@@ -428,7 +526,7 @@ export interface GoaProject {
  * estv.firstRiseH/firstRiseUs → firstEdgeH/firstEdgeUs；
  * clk.firstEdgeType === 'falling' → startHigh = true。
  */
-export function normalizeSignal(raw: unknown, index: number): GoSignal {
+export function normalizeSignal(raw: unknown, index: number, hUs = 0): GoSignal {
   const data = (raw && typeof raw === 'object' ? raw : {}) as Record<string, unknown>
   const kind: SignalKind = data.kind === 'estv' || data.kind === 'clk' ? data.kind : 'stv'
   const colorValue = typeof data.color === 'string' ? data.color : ''
@@ -465,10 +563,32 @@ export function normalizeSignal(raw: unknown, index: number): GoSignal {
     signal.widthUs = numOr(data.widthUs, 0.2)
   } else {
     signal.periodH = numOr(data.periodH, 4)
-    signal.lowH = numOr(data.lowH, 2)
-    signal.lowUs = numOr(data.lowUs, 0)
-    signal.firstEdgeH = numOr(data.firstEdgeH, 0)
-    signal.firstEdgeUs = numOr(data.firstEdgeUs, 0.6)
+    // 新版字段：周期内上升沿 / 下降沿的 H+us
+    if (data.riseH !== undefined && data.fallH !== undefined) {
+      signal.riseH = numOr(data.riseH, 2)
+      signal.riseUs = numOr(data.riseUs, 0.6)
+      signal.fallH = numOr(data.fallH, 0)
+      signal.fallUs = numOr(data.fallUs, 0.6)
+    } else {
+      // 兼容旧版：首沿位置 + 低电平宽度 → 下降沿 / 上升沿
+      const firstH = numOr(data.firstEdgeH, 0)
+      const firstUs = numOr(data.firstEdgeUs, 0.6)
+      const lowH = numOr(data.lowH, 2)
+      const lowUs = numOr(data.lowUs, 0)
+      const unit = hUs > 0 ? hUs : 1e6 / (120 * 3456) // 无帧信息时用默认帧 1H
+      const fallAbs = firstH * unit + firstUs
+      const riseAbs = fallAbs + lowH * unit + lowUs
+      const split = (t: number) => {
+        const h = Math.floor(t / unit + 1e-9)
+        return { h, us: Math.round((t - h * unit) * 1000) / 1000 }
+      }
+      const f = split(fallAbs)
+      const r = split(riseAbs)
+      signal.fallH = f.h
+      signal.fallUs = f.us
+      signal.riseH = r.h
+      signal.riseUs = r.us
+    }
   }
   return signal
 }
@@ -508,7 +628,7 @@ export function normalizeProject(raw: unknown): GoaProject | null {
     vfp: numOr(f.vfp, 664),
   }
 
-  const signals = data.signals.slice(0, 24).map((item, index) => normalizeSignal(item, index))
+  const signals = data.signals.slice(0, 24).map((item, index) => normalizeSignal(item, index, lineTimeUs(frame)))
   const seen = new Set<number>()
   for (const signal of signals) {
     while (seen.has(signal.id)) signal.id += 1

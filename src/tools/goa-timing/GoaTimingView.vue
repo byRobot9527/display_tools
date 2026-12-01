@@ -11,6 +11,7 @@ import {
   KIND_LABELS,
   SIGNAL_COLORS,
   buildColumns,
+  buildWaveDrom,
   buildWaveform,
   createSignal,
   defaultDisplayConfig,
@@ -257,6 +258,50 @@ const visibleEdges = computed<VisibleEdge[]>(() => {
     }
   }
   return list
+})
+
+/** 边沿偏移量标注：H 内偏移 us；周期信号只标第一个周期 */
+interface EdgeAnnotation {
+  x: number
+  y: number
+  text: string
+  color: string
+  toHigh: boolean
+  /** 同一 lane 内的序号，用于错开上下两行避免重叠 */
+  slot: number
+}
+
+const showEdgeAnnotations = ref(true)
+const edgeAnnotations = computed<EdgeAnnotation[]>(() => {
+  if (!showEdgeAnnotations.value || !showLabels.value) return []
+  const result: EdgeAnnotation[] = []
+  for (const lane of lanes.value) {
+    const periodic = lane.signal.kind === 'clk' || lane.signal.kind === 'estv'
+    // 周期信号只标帧内最早的两条边沿（一个代表性周期），非周期 STV 标全部
+    const candidates = periodic ? lane.wave.edges.slice(0, 2) : lane.wave.edges
+    // rise 标在波形上方、fall 标在下方，避免重叠
+    let slot = 0
+    let lastX = -Infinity
+    for (const edge of candidates) {
+      const loc = locateTime(edge.timeUs)
+      if (!loc || loc.column.type !== 'h') continue
+      const bounds = hsyncBounds(edge.timeUs, hUs.value)
+      const offsetUs = edge.timeUs - bounds.leftUs
+      const dx = loc.x - lastX
+      if (dx < 34) continue // 太密则跳过，避免文字重叠
+      lastX = loc.x
+      result.push({
+        x: loc.x,
+        y: edge.toHigh ? laneTop(lane.index) + 4 : laneTop(lane.index) + laneH - 4,
+        text: `H${bounds.h}+${offsetUs.toFixed(2)}`,
+        color: lane.signal.color,
+        toHigh: edge.toHigh,
+        slot,
+      })
+      slot += 1
+    }
+  }
+  return result
 })
 
 /** 测量标尺的锚点：Hsync 虚线，或某个信号的上升 / 下降沿 */
@@ -669,6 +714,21 @@ function exportPng() {
   image.src = url
 }
 
+function exportWaveDrom() {
+  const waveJson = buildWaveDrom(signals.value, frame.value, display.value, { sub: 8 })
+  const json = JSON.stringify(waveJson, null, 2)
+  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+  const url = URL.createObjectURL(blob)
+  const link = document.createElement('a')
+  link.href = url
+  link.download = `GOA时序图_${Math.round(Number(frame.value.resH) || 0)}x${Math.round(Number(frame.value.resV) || 0)}_${Math.round(Number(frame.value.refreshRate) || 0)}Hz.json`
+  document.body.appendChild(link)
+  link.click()
+  link.remove()
+  setTimeout(() => URL.revokeObjectURL(url), 10000)
+  showProjectMessage('已导出 WaveDrom JSON，可粘贴到 wavedrom.com 渲染')
+}
+
 /* ---------------- 项目时序文件 ---------------- */
 
 function showProjectMessage(text: string) {
@@ -982,17 +1042,18 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
 
               <div v-if="expandedIds.includes(signal.id)" class="goa-signal-body">
                 <div class="goa-signal-topbar">
-                  <label class="goa-start-level">起始电平
+                  <label v-if="signal.kind !== 'clk'" class="goa-start-level">起始电平
                     <select v-model="signal.startHigh">
                       <option :value="false">低 VGL（默认）</option>
                       <option :value="true">高 VGH（反向）</option>
                     </select>
                   </label>
+                  <span v-else class="goa-clk-polarity">CLK 极性由沿先后决定</span>
                   <span class="goa-order-info">{{ signalIndex + 1 }} / {{ signals.length }}</span>
                   <button type="button" class="goa-order-button" :disabled="signalIndex === 0" title="上移" @click="moveSignal(signalIndex, -1)">↑</button>
                   <button type="button" class="goa-order-button" :disabled="signalIndex === signals.length - 1" title="下移" @click="moveSignal(signalIndex, 1)">↓</button>
                 </div>
-                <p class="goa-hint goa-polarity-hint">
+                <p v-if="signal.kind !== 'clk'" class="goa-hint goa-polarity-hint">
                   起始{{ signal.startHigh ? '高电平：第一个沿为下降沿，脉冲 / 有效段为低电平' : '低电平：第一个沿为上升沿，脉冲 / 有效段为高电平' }}。极性切换后下面的沿标签会同步变化。
                 </p>
 
@@ -1031,12 +1092,12 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
                         <option :value="16">16H</option>
                       </select>
                     </label>
-                    <label>低电平 H<input v-model.number="signal.lowH" type="number" min="0" step="1" /></label>
-                    <label>低电平偏移 us<input v-model.number="signal.lowUs" type="number" min="0" step="0.1" /></label>
-                    <label>{{ signal.startHigh ? '首个下降沿 H' : '首个上升沿 H' }}<input v-model.number="signal.firstEdgeH" type="number" min="0" step="1" /></label>
-                    <label>H 内偏移 us<input v-model.number="signal.firstEdgeUs" type="number" min="0" step="0.1" /></label>
+                    <label>下降沿 H<input v-model.number="signal.fallH" type="number" min="0" step="1" /></label>
+                    <label>H 内偏移 us<input v-model.number="signal.fallUs" type="number" min="0" step="0.1" /></label>
+                    <label>上升沿 H<input v-model.number="signal.riseH" type="number" min="0" step="1" /></label>
+                    <label>H 内偏移 us<input v-model.number="signal.riseUs" type="number" min="0" step="0.1" /></label>
                   </div>
-                  <p class="goa-hint">低电平宽度 = 低电平 H + 偏移，周期内其余为高电平；整帧按周期重复。</p>
+                  <p class="goa-hint">在一个周期内填下降沿与上升沿位置（相对每行 Hsync 的 H + us），两者谁先到即决定帧首电平；整帧按周期重复。比填「低电平宽度 + 首沿」更直观。</p>
                 </template>
               </div>
             </div>
@@ -1086,7 +1147,15 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
             :aria-pressed="measureOn"
             @click="toggleMeasure"
           >{{ measureOn ? '退出测量' : '测量工具' }}</button>
+          <button
+            type="button"
+            class="secondary-button"
+            :class="{ 'is-active': showEdgeAnnotations }"
+            :aria-pressed="showEdgeAnnotations"
+            @click="showEdgeAnnotations = !showEdgeAnnotations"
+          >{{ showEdgeAnnotations ? '隐藏边沿偏移' : '显示边沿偏移' }}</button>
           <span class="goa-zoom-level">每 H {{ hWidth.toFixed(1) }} px · {{ showLabels ? '已显示行号' : '放大后显示行号' }}</span>
+          <button type="button" class="secondary-button goa-export" @click="exportWaveDrom">导出 WaveDrom</button>
           <button type="button" class="primary-button goa-export" @click="exportPng">导出 PNG</button>
         </div>
 
@@ -1148,6 +1217,20 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
               <path :d="laneSolidPath(lane)" fill="none" :stroke="lane.signal.color" stroke-width="1.8" stroke-linejoin="round" />
               <path :d="laneGapPath(lane)" fill="none" :stroke="lane.signal.color" stroke-width="1.4" stroke-dasharray="4 4" opacity="0.4" />
               <circle v-for="(point, pointIndex) in laneEdgePoints(lane)" :key="pointIndex" :cx="point.x" :cy="point.y" r="2.3" :fill="lane.signal.color" />
+            </g>
+
+            <g class="goa-edge-annotations" aria-hidden="true">
+              <g v-for="(note, noteIndex) in edgeAnnotations" :key="`note-${noteIndex}`">
+                <text
+                  :x="note.x"
+                  :y="note.y"
+                  text-anchor="middle"
+                  :fill="note.color"
+                  font-size="9"
+                  font-family="Consolas, monospace"
+                  :opacity="0.95"
+                >{{ note.text }}</text>
+              </g>
             </g>
 
             <g v-for="(tick, tickIndex) in timeTicks" :key="`tick-${tickIndex}`">
