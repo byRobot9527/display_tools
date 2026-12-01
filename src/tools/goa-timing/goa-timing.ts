@@ -89,17 +89,46 @@ export const SIGNAL_COLORS = [
   '#f2a3c8',
 ]
 
-/** 主题色备选（深色界面下的常用配色） */
-export const THEME_COLORS = [
-  '#000000', '#1f6fc4', '#3b3b52', '#0f6b9c', '#1598c4',
-  '#3a9e73', '#f47c7c', '#f5b356', '#757575', '#f5f5f5',
-]
+export interface ThemeSwatch {
+  label: string
+  color: string
+}
 
-/** 标准色备选 */
-export const STANDARD_COLORS = [
-  '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050',
-  '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0',
-]
+export interface ThemeColorGroup {
+  name: string
+  swatches: ThemeSwatch[]
+}
+
+/** 按与白色的混合比例生成淡色：20% = 原色 80% + 白 20% */
+function tint(hex: string, whiteRatio: number): string {
+  const value = hex.replace('#', '')
+  const mix = (offset: number) =>
+    Math.round(parseInt(value.slice(offset, offset + 2), 16) * (1 - whiteRatio) + 255 * whiteRatio)
+      .toString(16)
+      .padStart(2, '0')
+  return `#${mix(0)}${mix(2)}${mix(4)}`
+}
+
+/** Office 风格主题色：8 种基色，每色下附 4 档淡色 */
+export const THEME_COLOR_GROUPS: ThemeColorGroup[] = [
+  ['蓝色', '#1F6FC4'],
+  ['橙色', '#D9772B'],
+  ['灰色', '#6E7C8C'],
+  ['金色', '#C8A028'],
+  ['深蓝', '#2E6E9E'],
+  ['绿色', '#3A9E73'],
+  ['紫色', '#8159B8'],
+  ['红色', '#C0504D'],
+].map(([name, hex]) => ({
+  name,
+  swatches: [
+    { label: name, color: hex },
+    { label: `${name}·淡色20%`, color: tint(hex, 0.2) },
+    { label: `${name}·淡色40%`, color: tint(hex, 0.4) },
+    { label: `${name}·淡色60%`, color: tint(hex, 0.6) },
+    { label: `${name}·淡色80%`, color: tint(hex, 0.8) },
+  ],
+}))
 
 const nz = (value: unknown): number => {
   const x = Number(value)

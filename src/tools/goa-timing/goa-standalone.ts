@@ -80,7 +80,8 @@ button.primary { border-color: #6ee7d2; color: #0d1929; background: #6ee7d2; fon
 .color-popover { position: fixed; z-index: 1000; padding: 11px 12px; border: 1px solid #35496a; border-radius: 9px; background: #17253c; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: #98a8bf; font-size: 11px; }
 .color-popover[hidden] { display: none; }
 .color-popover .cp-title { margin-bottom: 6px; }
-.color-popover .cp-grid { display: grid; grid-template-columns: repeat(10, 18px); gap: 5px; margin-bottom: 10px; }
+.color-popover .cp-matrix { display: flex; gap: 3px; margin-bottom: 10px; }
+.color-popover .cp-col { display: flex; flex-direction: column; gap: 3px; }
 .color-popover .cp-swatch { width: 18px; height: 18px; padding: 0; border: 1px solid rgba(255, 255, 255, .22); border-radius: 4px; outline: 0; cursor: pointer; }
 .color-popover .cp-swatch:hover, .color-popover .cp-swatch:focus-visible { box-shadow: 0 0 0 2px #6ee7d2; }
 .color-popover .cp-custom { display: flex; align-items: center; gap: 8px; }
@@ -131,8 +132,23 @@ var regions = [
   { key: 'vfp', label: 'VFP', color: '#f2c879' }
 ];
 var fills = { vbp: 'rgba(110, 231, 210, 0.06)', active: 'rgba(139, 184, 255, 0.09)', vfp: 'rgba(242, 200, 121, 0.07)' };
-var THEME_COLORS = ['#000000', '#1f6fc4', '#3b3b52', '#0f6b9c', '#1598c4', '#3a9e73', '#f47c7c', '#f5b356', '#757575', '#f5f5f5'];
-var STANDARD_COLORS = ['#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0'];
+function tint(hex, ratio) {
+  var v = hex.replace('#', '');
+  var m = function (off) { return Math.round(parseInt(v.slice(off, off + 2), 16) * (1 - ratio) + 255 * ratio).toString(16).padStart(2, '0'); };
+  return '#' + m(0) + m(2) + m(4);
+}
+var THEME_COLOR_GROUPS = [
+  ['蓝色', '#1F6FC4'], ['橙色', '#D9772B'], ['灰色', '#6E7C8C'], ['金色', '#C8A028'],
+  ['深蓝', '#2E6E9E'], ['绿色', '#3A9E73'], ['紫色', '#8159B8'], ['红色', '#C0504D'],
+].map(function (item) {
+  return { name: item[0], swatches: [
+    { label: item[0], color: item[1] },
+    { label: item[0] + '·淡色20%', color: tint(item[1], 0.2) },
+    { label: item[0] + '·淡色40%', color: tint(item[1], 0.4) },
+    { label: item[0] + '·淡色60%', color: tint(item[1], 0.6) },
+    { label: item[0] + '·淡色80%', color: tint(item[1], 0.8) },
+  ] };
+});
 var colorPopover = document.getElementById('colorPopover');
 var popoverLane = -1;
 var wrap = document.getElementById('chartWrap');
@@ -503,10 +519,12 @@ function bindLaneColors() {
 }
 function openColorPopover(laneIndex, anchor) {
   popoverLane = laneIndex;
-  var html = '<div class="cp-title">主题颜色</div><div class="cp-grid">';
-  THEME_COLORS.forEach(function (c) { html += '<button type="button" class="cp-swatch" data-color="' + c + '" title="' + c + '" style="background:' + c + '"></button>'; });
-  html += '</div><div class="cp-title">标准颜色</div><div class="cp-grid">';
-  STANDARD_COLORS.forEach(function (c) { html += '<button type="button" class="cp-swatch" data-color="' + c + '" title="' + c + '" style="background:' + c + '"></button>'; });
+  var html = '<div class="cp-title">主题色</div><div class="cp-matrix">';
+  THEME_COLOR_GROUPS.forEach(function (group) {
+    html += '<div class="cp-col">';
+    group.swatches.forEach(function (s) { html += '<button type="button" class="cp-swatch" data-color="' + s.color + '" title="' + s.label + '" style="background:' + s.color + '"></button>'; });
+    html += '</div>';
+  });
   html += '</div><div class="cp-custom"><span>自定义</span><input type="color" id="cpCustom" value="' + lanes[laneIndex].color + '"/></div>';
   colorPopover.innerHTML = html;
   var r = anchor.getBoundingClientRect();
@@ -701,8 +719,10 @@ function download(href, name) {
 }
 function saveBlob(blob, name) {
   if (window.showSaveFilePicker) {
-    var ext = name.slice(name.lastIndexOf('.')).toLowerCase();
-    var accept = {}; accept[blob.type || 'application/octet-stream'] = [ext];
+    var dot = name.lastIndexOf('.');
+    var ext = dot >= 0 ? name.slice(dot).toLowerCase() : '';
+    var mime = (blob.type || 'application/octet-stream').split(';')[0].trim();
+    var accept = {}; accept[mime] = [ext];
     window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext + ' 文件', accept: accept }] })
       .then(function (handle) { return handle.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); })
       .catch(function (e) { if (!e || e.name !== 'AbortError') download(URL.createObjectURL(blob), name); });

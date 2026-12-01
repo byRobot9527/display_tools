@@ -326,7 +326,8 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-color-row.is-focused { border-color: rgba(110, 231, 210, .45); box-shadow: 0 0 0 2px rgba(110, 231, 210, .08); }
 .goa-color-row-label { flex: 0 0 auto; color: #98a8bf; font-size: 11px; }
 .goa-custom-color { display: inline-flex; align-items: center; gap: 5px; padding-right: 8px; margin-right: 2px; border-right: 1px solid #2a3b54; color: #71839d; font-size: 11px; }
-.goa-color-swatches { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.goa-theme-grid { flex: 1 1 100%; display: flex; gap: 3px; justify-content: space-between; }
+.goa-theme-column { display: flex; flex-direction: column; gap: 3px; }
 .goa-theme-swatch { width: 17px; height: 17px; padding: 0; border: 1px solid rgba(255, 255, 255, .22); border-radius: 4px; outline: 0; cursor: pointer; transition: transform .1s, box-shadow .12s; }
 .goa-theme-swatch:hover, .goa-theme-swatch:focus-visible { transform: translateY(-1px); box-shadow: 0 0 0 2px rgba(110, 231, 210, .45); }
 .goa-theme-swatch.is-selected { box-shadow: 0 0 0 2px #6ee7d2; }

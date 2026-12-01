@@ -10,8 +10,7 @@ import {
   type Waveform,
   KIND_LABELS,
   SIGNAL_COLORS,
-  STANDARD_COLORS,
-  THEME_COLORS,
+  THEME_COLOR_GROUPS,
   buildColumns,
   buildWaveform,
   createSignal,
@@ -731,12 +730,17 @@ async function saveBlob(blob: Blob, filename: string): Promise<void> {
   }) => Promise<{ createWritable: () => Promise<Writable> }>
   const picker = (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker
   if (typeof picker === 'function') {
-    const ext = filename.slice(filename.lastIndexOf('.')).toLowerCase()
-    const mime = blob.type || 'application/octet-stream'
+    const dot = filename.lastIndexOf('.')
+    const ext = dot >= 0 ? filename.slice(dot).toLowerCase() : ''
+    // 文件选择器的 accept key 必须是不带参数的 MIME，charset 等参数会被判为非法类型并回退下载
+    const mime = (blob.type || 'application/octet-stream').split(';')[0].trim()
+    const types = ext
+      ? [{ description: `${ext.slice(1).toUpperCase()} 文件`, accept: { [mime]: [ext] } }]
+      : []
     try {
       const handle = await picker({
         suggestedName: filename,
-        types: [{ description: `${ext} 文件`, accept: { [mime]: [ext] } }],
+        types,
       })
       const writable = await handle.createWritable()
       await writable.write(blob)
@@ -1177,33 +1181,22 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
 
               <div v-if="expandedIds.includes(signal.id)" class="goa-signal-body">
                 <div class="goa-color-row" :class="{ 'is-focused': colorFocusId === signal.id }">
-                  <span class="goa-color-row-label">信号颜色</span>
+                  <span class="goa-color-row-label">主题色</span>
                   <label class="goa-custom-color">自定义<input v-model="signal.color" type="color" class="goa-color-input" :aria-label="`${signal.name} 自定义颜色`" /></label>
-                  <div class="goa-color-swatches">
-                    <button
-                      v-for="themeColor in THEME_COLORS"
-                      :key="themeColor"
-                      type="button"
-                      class="goa-theme-swatch"
-                      :class="{ 'is-selected': signal.color.toLowerCase() === themeColor }"
-                      :style="{ background: themeColor }"
-                      :title="themeColor"
-                      :aria-label="`设为 ${themeColor}`"
-                      @click="signal.color = themeColor"
-                    ></button>
-                  </div>
-                  <div class="goa-color-swatches">
-                    <button
-                      v-for="standardColor in STANDARD_COLORS"
-                      :key="standardColor"
-                      type="button"
-                      class="goa-theme-swatch"
-                      :class="{ 'is-selected': signal.color.toLowerCase() === standardColor }"
-                      :style="{ background: standardColor }"
-                      :title="standardColor"
-                      :aria-label="`设为 ${standardColor}`"
-                      @click="signal.color = standardColor"
-                    ></button>
+                  <div class="goa-theme-grid">
+                    <div v-for="group in THEME_COLOR_GROUPS" :key="group.name" class="goa-theme-column">
+                      <button
+                        v-for="swatch in group.swatches"
+                        :key="swatch.color"
+                        type="button"
+                        class="goa-theme-swatch"
+                        :class="{ 'is-selected': signal.color.toLowerCase() === swatch.color.toLowerCase() }"
+                        :style="{ background: swatch.color }"
+                        :title="swatch.label"
+                        :aria-label="`设为 ${swatch.label}`"
+                        @click="signal.color = swatch.color"
+                      ></button>
+                    </div>
                   </div>
                 </div>
                 <div class="goa-signal-topbar">
