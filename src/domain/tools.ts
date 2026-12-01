@@ -53,7 +53,7 @@ export const toolDefinitions: ToolDefinition[] = [
     description: '输入分辨率与 VBP/VFP 自动计算 1H 时间，配置 STV/ESTV/CLK 信号参数并绘制整帧 GOA 时序图。',
     category: '显示工程',
     status: 'ready',
-    version: 'v1.0.0',
+    version: 'v1.1.0',
     path: '/tools/goa-timing',
   },
   {

@@ -10,6 +10,8 @@ import {
   type Waveform,
   KIND_LABELS,
   SIGNAL_COLORS,
+  STANDARD_COLORS,
+  THEME_COLORS,
   buildColumns,
   buildWaveform,
   createSignal,
@@ -35,6 +37,7 @@ const frame = ref<FrameConfig>({ resH: 1290, resV: 2772, refreshRate: 120, vbp: 
 const signals = ref<GoSignal[]>(presetSignals())
 const display = ref(defaultDisplayConfig())
 const expandedIds = ref<number[]>([])
+const colorFocusId = ref<number | null>(null)
 const nextId = ref(presetSignals().length + 1)
 const newSignalName = ref('')
 const newSignalKind = ref<SignalKind>('stv')
@@ -698,13 +701,7 @@ function exportPng() {
     URL.revokeObjectURL(url)
     canvas.toBlob((blob) => {
       if (!blob) return
-      const link = document.createElement('a')
-      link.href = URL.createObjectURL(blob)
-      link.download = `GOA时序图_${Math.round(Number(frame.value.resH) || 0)}x${Math.round(Number(frame.value.resV) || 0)}_${Math.round(Number(frame.value.refreshRate) || 0)}Hz.png`
-      document.body.appendChild(link)
-      link.click()
-      link.remove()
-      setTimeout(() => URL.revokeObjectURL(link.href), 10000)
+      void saveBlob(blob, `${exportFileName()}.png`)
     })
   }
   image.src = url
@@ -725,6 +722,35 @@ function downloadBlob(blob: Blob, filename: string) {
   setTimeout(() => URL.revokeObjectURL(url), 10000)
 }
 
+/** 优先弹出系统文件选择框让用户指定保存位置；不支持时回退为浏览器下载 */
+async function saveBlob(blob: Blob, filename: string): Promise<void> {
+  type Writable = { write: (data: Blob) => Promise<void>; close: () => Promise<void> }
+  type Picker = (options: {
+    suggestedName: string
+    types: Array<{ description: string; accept: Record<string, string[]> }>
+  }) => Promise<{ createWritable: () => Promise<Writable> }>
+  const picker = (window as unknown as { showSaveFilePicker?: Picker }).showSaveFilePicker
+  if (typeof picker === 'function') {
+    const ext = filename.slice(filename.lastIndexOf('.')).toLowerCase()
+    const mime = blob.type || 'application/octet-stream'
+    try {
+      const handle = await picker({
+        suggestedName: filename,
+        types: [{ description: `${ext} 文件`, accept: { [mime]: [ext] } }],
+      })
+      const writable = await handle.createWritable()
+      await writable.write(blob)
+      await writable.close()
+      return
+    } catch (error) {
+      const name = error instanceof Error ? error.name : ''
+      if (name === 'AbortError') return // 用户主动取消，不再额外下载
+      // 其他异常回退到浏览器下载
+    }
+  }
+  downloadBlob(blob, filename)
+}
+
 /** 导出单文件 HTML 查看器：完整保留预览图交互，参数只读，离线可用 */
 function exportHtml() {
   const standaloneLanes: StandaloneLane[] = lanes.value.map((lane) => ({
@@ -734,6 +760,7 @@ function exportHtml() {
     startLevel: lane.wave.startLevel,
     edges: lane.wave.edges.map((edge) => ({ timeUs: edge.timeUs, toHigh: edge.toHigh, cycle: edge.cycle })),
   }))
+  const htmlFileName = `${exportFileName()}.html`
   const html = buildStandaloneHtml({
     frame: { ...frame.value },
     display: JSON.parse(JSON.stringify(display.value)),
@@ -741,8 +768,9 @@ function exportHtml() {
     showEdgeAnnotations: showEdgeAnnotations.value,
     lanes: standaloneLanes,
     issues: issues.value.map((issue) => ({ signalName: issue.signalName, message: issue.message })),
+    fileName: htmlFileName,
   })
-  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${exportFileName()}.html`)
+  void saveBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), htmlFileName)
   showProjectMessage('已导出独立 HTML 查看器：双击即可离线查看，缩放 / 分段 / 测量功能完整保留，参数不可修改')
 }
 
@@ -824,21 +852,14 @@ function restoreStash() {
   }
 }
 
-function saveProject() {
+async function saveProject() {
   const project = makeProject(projectName.value, frame.value, signals.value, display.value, hWidth.value)
   const blob = new Blob([JSON.stringify(project, null, 2)], { type: 'application/json;charset=utf-8' })
-  const url = URL.createObjectURL(blob)
   const now = new Date()
   const stamp = `${now.getFullYear()}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`
   const safeName = project.name.replace(/[\\/:*?"<>|]/g, '_')
   const filename = `${safeName}_${stamp}.json`
-  const link = document.createElement('a')
-  link.href = url
-  link.download = filename
-  document.body.appendChild(link)
-  link.click()
-  link.remove()
-  setTimeout(() => URL.revokeObjectURL(url), 10000)
+  await saveBlob(blob, filename)
   showProjectMessage(`已保存 ${filename}（${project.signals.length} 个信号）`)
 }
 
@@ -854,7 +875,8 @@ async function onProjectFileChange(event: Event) {
     const project = normalizeProject(JSON.parse(await file.text()))
     if (!project) throw new Error('不是有效的 GOA 时序项目文件')
     applyProject(project, true)
-    showProjectMessage(`已加载「${project.name}」· ${project.signals.length} 个信号 · ${file.name}`)
+    projectName.value = file.name.replace(/\.json$/i, '')
+    showProjectMessage(`已加载 ${file.name} · ${project.signals.length} 个信号`)
   } catch (error) {
     showProjectMessage(`加载失败：${error instanceof Error ? error.message : '文件解析失败'}`)
   } finally {
@@ -886,6 +908,12 @@ function toggleExpand(id: number) {
   expandedIds.value = expandedIds.value.includes(id)
     ? expandedIds.value.filter((value) => value !== id)
     : [...expandedIds.value, id]
+}
+
+/** 点击信号色块：展开该信号并聚焦颜色选择区 */
+function focusColor(id: number) {
+  if (!expandedIds.value.includes(id)) expandedIds.value = [...expandedIds.value, id]
+  colorFocusId.value = id
 }
 
 function addPulse(signal: GoSignal) {
@@ -1100,7 +1128,7 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
             <h3>信号列表（{{ signals.length }}）</h3>
             <button type="button" class="goa-text-action" @click="restorePresets">恢复预设</button>
           </div>
-          <p class="goa-hint goa-sort-hint">拖动卡片左侧 ⠿ 可调整信号在预览图中的上下顺序；点色块可自定义信号颜色。</p>
+          <p class="goa-hint goa-sort-hint">拖动卡片左侧 ⠿ 可调整信号在预览图中的上下顺序；点色块可展开并选择主题色或自定义颜色。</p>
           <div ref="listEl" class="goa-signal-list">
             <div
               v-for="(signal, signalIndex) in signals"
@@ -1126,7 +1154,14 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
                   @dragend="resetDragState"
                 >⠿</span>
                 <input v-model="signal.enabled" type="checkbox" :aria-label="`${signal.name} 启用`" @click.stop />
-                <input v-model="signal.color" type="color" class="goa-color-input" :aria-label="`${signal.name} 颜色`" @click.stop />
+                <button
+                  type="button"
+                  class="goa-color-swatch"
+                  :style="{ background: signal.color }"
+                  :title="`点击选择 ${signal.name} 的颜色`"
+                  :aria-label="`${signal.name} 颜色，当前 ${signal.color}`"
+                  @click.stop="focusColor(signal.id)"
+                ></button>
                 <input v-model="signal.name" type="text" class="goa-name-input" :aria-label="`${signal.name} 名称`" @click.stop />
                 <span class="goa-kind-tag" :class="`kind-${signal.kind}`">{{ KIND_LABELS[signal.kind] }}</span>
                 <button
@@ -1141,6 +1176,36 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
               </div>
 
               <div v-if="expandedIds.includes(signal.id)" class="goa-signal-body">
+                <div class="goa-color-row" :class="{ 'is-focused': colorFocusId === signal.id }">
+                  <span class="goa-color-row-label">信号颜色</span>
+                  <label class="goa-custom-color">自定义<input v-model="signal.color" type="color" class="goa-color-input" :aria-label="`${signal.name} 自定义颜色`" /></label>
+                  <div class="goa-color-swatches">
+                    <button
+                      v-for="themeColor in THEME_COLORS"
+                      :key="themeColor"
+                      type="button"
+                      class="goa-theme-swatch"
+                      :class="{ 'is-selected': signal.color.toLowerCase() === themeColor }"
+                      :style="{ background: themeColor }"
+                      :title="themeColor"
+                      :aria-label="`设为 ${themeColor}`"
+                      @click="signal.color = themeColor"
+                    ></button>
+                  </div>
+                  <div class="goa-color-swatches">
+                    <button
+                      v-for="standardColor in STANDARD_COLORS"
+                      :key="standardColor"
+                      type="button"
+                      class="goa-theme-swatch"
+                      :class="{ 'is-selected': signal.color.toLowerCase() === standardColor }"
+                      :style="{ background: standardColor }"
+                      :title="standardColor"
+                      :aria-label="`设为 ${standardColor}`"
+                      @click="signal.color = standardColor"
+                    ></button>
+                  </div>
+                </div>
                 <div class="goa-signal-topbar">
                   <label v-if="signal.kind === 'stv' || signal.kind === 'estv'" class="goa-start-level">起始电平
                     <select v-model="signal.startHigh">
@@ -1269,7 +1334,7 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
             <span class="goa-export-label">导出</span>
             <button type="button" class="secondary-button goa-export" @click="exportHtml">HTML</button>
             <button type="button" class="secondary-button goa-export" @click="exportPng">PNG</button>
-            <button type="button" class="primary-button goa-export" title="在打印窗口选择「另存为 PDF」，得到矢量 PDF" @click="exportPdf">PDF 矢量</button>
+            <button type="button" class="secondary-button goa-export" title="在打印窗口选择「另存为 PDF」，得到矢量 PDF" @click="exportPdf">PDF</button>
           </div>
         </div>
 

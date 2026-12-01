@@ -317,9 +317,19 @@ h2 { margin-bottom: 0; color: #f5f8ff; font-size: 30px; }
 .goa-drag-handle { flex: 0 0 auto; color: #5c6d86; font-size: 14px; cursor: grab; line-height: 1; user-select: none; }
 .goa-drag-handle:active { cursor: grabbing; }
 .goa-drag-handle:hover { color: #6ee7d2; }
-.goa-color-input { width: 18px; height: 18px; flex: 0 0 18px; padding: 0; border: 1px solid #2a3b54; border-radius: 4px; outline: 0; background: transparent; cursor: pointer; }
+.goa-color-swatch { flex: 0 0 18px; width: 18px; height: 18px; padding: 0; border: 1px solid #2a3b54; border-radius: 4px; outline: 0; cursor: pointer; transition: border-color .12s, box-shadow .12s; }
+.goa-color-swatch:hover, .goa-color-swatch:focus-visible { border-color: #6ee7d2; box-shadow: 0 0 0 2px rgba(110, 231, 210, .18); }
+.goa-color-input { width: 22px; height: 20px; flex: 0 0 22px; padding: 0; border: 1px solid #2a3b54; border-radius: 4px; outline: 0; background: transparent; cursor: pointer; }
 .goa-color-input::-webkit-color-swatch-wrapper { padding: 1px; }
 .goa-color-input::-webkit-color-swatch { border: 0; border-radius: 2px; }
+.goa-color-row { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; padding: 9px 8px; margin-top: 8px; border: 1px solid transparent; border-radius: 7px; background: rgba(13, 25, 41, .5); }
+.goa-color-row.is-focused { border-color: rgba(110, 231, 210, .45); box-shadow: 0 0 0 2px rgba(110, 231, 210, .08); }
+.goa-color-row-label { flex: 0 0 auto; color: #98a8bf; font-size: 11px; }
+.goa-custom-color { display: inline-flex; align-items: center; gap: 5px; padding-right: 8px; margin-right: 2px; border-right: 1px solid #2a3b54; color: #71839d; font-size: 11px; }
+.goa-color-swatches { display: inline-flex; flex-wrap: wrap; gap: 4px; }
+.goa-theme-swatch { width: 17px; height: 17px; padding: 0; border: 1px solid rgba(255, 255, 255, .22); border-radius: 4px; outline: 0; cursor: pointer; transition: transform .1s, box-shadow .12s; }
+.goa-theme-swatch:hover, .goa-theme-swatch:focus-visible { transform: translateY(-1px); box-shadow: 0 0 0 2px rgba(110, 231, 210, .45); }
+.goa-theme-swatch.is-selected { box-shadow: 0 0 0 2px #6ee7d2; }
 .goa-name-input { flex: 1; min-width: 0; border: 0; outline: 0; color: #dbe5f5; background: transparent; font-size: 13px; }
 .goa-kind-tag { flex: 0 0 auto; color: #71839d; font-size: 10px; white-space: nowrap; }
 .goa-kind-tag.kind-vgh { color: #f2c879; }

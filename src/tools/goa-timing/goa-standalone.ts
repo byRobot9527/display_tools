@@ -22,6 +22,8 @@ export interface StandalonePayload {
   showEdgeAnnotations: boolean
   lanes: StandaloneLane[]
   issues: Array<{ signalName: string; message: string }>
+  /** 导出文件名，用于查看器内备注当前打开的文件 */
+  fileName: string
 }
 
 /** 校验生成环境：算法源文件由构建期内联，此处仅提供类型占位（真实实现见下方脚本字符串） */
@@ -39,6 +41,7 @@ export function buildStandaloneHtml(payload: StandalonePayload): string {
 * { box-sizing: border-box; }
 body { margin: 0; padding: 18px; background: #0b1421; color: #dbe5f5; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", "Microsoft YaHei", sans-serif; }
 h1 { margin: 0 0 4px; font-size: 17px; font-weight: 600; }
+.file-note { margin-left: 8px; color: #71839d; font-size: 12px; font-weight: 400; }
 .meta { margin: 0 0 14px; color: #71839d; font-size: 12px; }
 .panel { padding: 14px; margin-bottom: 12px; border: 1px solid #24344b; border-radius: 10px; background: rgba(18, 31, 50, .72); }
 .row { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
@@ -72,6 +75,16 @@ button.primary { border-color: #6ee7d2; color: #0d1929; background: #6ee7d2; fon
 .chart-wrap svg { display: block; max-width: none; }
 .issues { margin-top: 12px; padding: 12px; border: 1px solid rgba(242, 200, 121, .45); border-radius: 7px; background: rgba(242, 200, 121, .07); color: #c8b98a; font-size: 11px; }
 .issues strong { display: block; margin-bottom: 8px; color: #f2c879; }
+.lane-color-pick { cursor: pointer; }
+.lane-color-pick:hover { stroke: #6ee7d2; stroke-width: 2; }
+.color-popover { position: fixed; z-index: 1000; padding: 11px 12px; border: 1px solid #35496a; border-radius: 9px; background: #17253c; box-shadow: 0 10px 30px rgba(0, 0, 0, .5); color: #98a8bf; font-size: 11px; }
+.color-popover[hidden] { display: none; }
+.color-popover .cp-title { margin-bottom: 6px; }
+.color-popover .cp-grid { display: grid; grid-template-columns: repeat(10, 18px); gap: 5px; margin-bottom: 10px; }
+.color-popover .cp-swatch { width: 18px; height: 18px; padding: 0; border: 1px solid rgba(255, 255, 255, .22); border-radius: 4px; outline: 0; cursor: pointer; }
+.color-popover .cp-swatch:hover, .color-popover .cp-swatch:focus-visible { box-shadow: 0 0 0 2px #6ee7d2; }
+.color-popover .cp-custom { display: flex; align-items: center; gap: 8px; }
+.color-popover input[type="color"] { width: 38px; height: 24px; padding: 0; border: 1px solid #2a3b54; border-radius: 4px; background: transparent; cursor: pointer; }
 @media print {
   body { padding: 0; background: #fff; }
   .no-print { display: none !important; }
@@ -81,8 +94,9 @@ button.primary { border-color: #6ee7d2; color: #0d1929; background: #6ee7d2; fon
 </style>
 </head>
 <body>
-<h1 class="no-print">GOA 时序图 · 独立查看器</h1>
+<h1 class="no-print">GOA 时序图 · 独立查看器<span class="file-note" id="fileNameNote"></span></h1>
 <p class="meta" id="metaLine"></p>
+<div class="color-popover no-print" id="colorPopover" hidden></div>
 <div class="panel no-print" id="displayBar"></div>
 <div class="panel no-print">
   <div class="row" id="viewBar"></div>
@@ -117,6 +131,10 @@ var regions = [
   { key: 'vfp', label: 'VFP', color: '#f2c879' }
 ];
 var fills = { vbp: 'rgba(110, 231, 210, 0.06)', active: 'rgba(139, 184, 255, 0.09)', vfp: 'rgba(242, 200, 121, 0.07)' };
+var THEME_COLORS = ['#000000', '#1f6fc4', '#3b3b52', '#0f6b9c', '#1598c4', '#3a9e73', '#f47c7c', '#f5b356', '#757575', '#f5f5f5'];
+var STANDARD_COLORS = ['#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050', '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0'];
+var colorPopover = document.getElementById('colorPopover');
+var popoverLane = -1;
 var wrap = document.getElementById('chartWrap');
 var displayBar = document.getElementById('displayBar');
 var viewBar = document.getElementById('viewBar');
@@ -432,6 +450,7 @@ function renderSvg() {
   });
   if (S.activeBoundary !== null) o.push('<line x1="' + S.activeBoundary + '" x2="' + S.activeBoundary + '" y1="' + bandTop + '" y2="' + S.lanesBottom + '" stroke="#f2c879" stroke-width="1.2" opacity="0.5"/>');
   lanes.forEach(function (lane, i) {
+    o.push('<rect class="lane-color-pick" data-lane="' + i + '" x="4" y="' + (laneTop(i) + laneH / 2 - 7) + '" width="16" height="16" rx="3" fill="' + lane.color + '" stroke="#2a3b54" stroke-width="1"/>');
     o.push('<text x="' + (padL - 10) + '" y="' + (laneTop(i) + laneH / 2 + 4) + '" text-anchor="end" fill="' + lane.color + '" font-size="12">' + esc(lane.name) + '</text>');
     o.push('<line x1="' + padL + '" x2="' + (S.chartWidth - padR) + '" y1="' + (laneTop(i) + laneH - 4) + '" y2="' + (laneTop(i) + laneH - 4) + '" stroke="#1b2c42" stroke-width="1"/>');
     o.push('<path d="' + laneSolidPath(lane, i) + '" fill="none" stroke="' + lane.color + '" stroke-width="1.8" stroke-linejoin="round"/>');
@@ -474,8 +493,40 @@ function render() {
   wrap.innerHTML = renderSvg();
   wrap.className = 'chart-wrap' + (measureOn ? ' measuring' : '') + (dragging ? ' dragging' : '');
   document.getElementById('zoomLevel').textContent = '每 H ' + hWidth.toFixed(1) + ' px · ' + (S.showLabels ? '已显示行号' : '放大后显示行号');
+  bindLaneColors();
   renderMeasurePanel();
 }
+function bindLaneColors() {
+  Array.prototype.forEach.call(wrap.querySelectorAll('.lane-color-pick'), function (rect) {
+    rect.onclick = function (e) { e.stopPropagation(); openColorPopover(Number(rect.getAttribute('data-lane')), rect); };
+  });
+}
+function openColorPopover(laneIndex, anchor) {
+  popoverLane = laneIndex;
+  var html = '<div class="cp-title">主题颜色</div><div class="cp-grid">';
+  THEME_COLORS.forEach(function (c) { html += '<button type="button" class="cp-swatch" data-color="' + c + '" title="' + c + '" style="background:' + c + '"></button>'; });
+  html += '</div><div class="cp-title">标准颜色</div><div class="cp-grid">';
+  STANDARD_COLORS.forEach(function (c) { html += '<button type="button" class="cp-swatch" data-color="' + c + '" title="' + c + '" style="background:' + c + '"></button>'; });
+  html += '</div><div class="cp-custom"><span>自定义</span><input type="color" id="cpCustom" value="' + lanes[laneIndex].color + '"/></div>';
+  colorPopover.innerHTML = html;
+  var r = anchor.getBoundingClientRect();
+  colorPopover.hidden = false;
+  colorPopover.style.left = Math.max(8, Math.min(window.innerWidth - 262, r.left)) + 'px';
+  colorPopover.style.top = Math.min(window.innerHeight - 230, r.bottom + 6) + 'px';
+  Array.prototype.forEach.call(colorPopover.querySelectorAll('.cp-swatch'), function (btn) {
+    btn.onclick = function () { setLaneColor(btn.getAttribute('data-color')); };
+  });
+  document.getElementById('cpCustom').oninput = function (e) { setLaneColor(e.target.value); };
+}
+function setLaneColor(color) {
+  if (popoverLane < 0) return;
+  lanes[popoverLane].color = color;
+  colorPopover.hidden = true;
+  render();
+}
+document.addEventListener('click', function (e) {
+  if (!colorPopover.hidden && !colorPopover.contains(e.target) && !(e.target.classList && e.target.classList.contains('lane-color-pick'))) colorPopover.hidden = true;
+});
 function renderMeasurePanel() {
   if (!measureOn) {
     measurePanel.innerHTML = '<span>竖直虚线 = Hsync（H 分界）。开启「测量工具」并放大预览图后，可吸附上升 / 下降沿与 Hsync 虚线，读取脉宽、边沿间距及边沿到左右虚线的距离。</span>';
@@ -514,7 +565,7 @@ function renderViewBar() {
     '<button data-act="edges">' + (showEdgeAnnotations ? '隐藏边沿偏移' : '显示边沿偏移') + '</button>' +
     '<span class="zoom-level" id="zoomLevel"></span>' +
     '<span class="export-group"><span class="export-label">导出</span>' +
-    '<button data-act="png">PNG</button><button data-act="pdf" class="primary">PDF（矢量）</button></span>';
+    '<button data-act="png">PNG</button><button data-act="pdf" title="在打印窗口选择「另存为 PDF」">PDF</button></span>';
   Array.prototype.forEach.call(viewBar.querySelectorAll('button'), function (btn) {
     btn.onclick = function () { handleAction(btn.getAttribute('data-act')); };
   });
@@ -566,6 +617,11 @@ wrap.addEventListener('wheel', function (e) {
 }, { passive: false });
 wrap.addEventListener('pointerdown', function (e) {
   if (e.button !== 0) return;
+  if (e.target && e.target.classList && e.target.classList.contains('lane-color-pick')) {
+    openColorPopover(Number(e.target.getAttribute('data-lane')), e.target);
+    return;
+  }
+  if (!colorPopover.hidden) colorPopover.hidden = true;
   dragging = true; pointerMoved = false; dragStartX = e.clientX; dragStartScroll = wrap.scrollLeft;
   wrap.setPointerCapture(e.pointerId);
   render();
@@ -623,7 +679,7 @@ function exportPng() {
     ctx.fillStyle = '#0d1929'; ctx.fillRect(0, 0, canvas.width, canvas.height);
     ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
     URL.revokeObjectURL(url);
-    canvas.toBlob(function (blob) { if (!blob) return; download(URL.createObjectURL(blob), fileName() + '.png'); });
+    canvas.toBlob(function (blob) { if (!blob) return; saveBlob(blob, fileName() + '.png'); });
   };
   img.src = url;
 }
@@ -643,7 +699,19 @@ function download(href, name) {
   document.body.appendChild(a); a.click(); a.remove();
   setTimeout(function () { URL.revokeObjectURL(href); }, 10000);
 }
+function saveBlob(blob, name) {
+  if (window.showSaveFilePicker) {
+    var ext = name.slice(name.lastIndexOf('.')).toLowerCase();
+    var accept = {}; accept[blob.type || 'application/octet-stream'] = [ext];
+    window.showSaveFilePicker({ suggestedName: name, types: [{ description: ext + ' 文件', accept: accept }] })
+      .then(function (handle) { return handle.createWritable().then(function (w) { return w.write(blob).then(function () { return w.close(); }); }); })
+      .catch(function (e) { if (!e || e.name !== 'AbortError') download(URL.createObjectURL(blob), name); });
+  } else {
+    download(URL.createObjectURL(blob), name);
+  }
+}
 var DEFAULT_DISPLAY = JSON.parse(JSON.stringify(display));
+document.getElementById('fileNameNote').textContent = DATA.fileName ? ' · 文件：' + DATA.fileName : '';
 document.getElementById('metaLine').textContent = '分辨率 ' + nz(frame.resH) + '×' + nz(frame.resV) + ' · ' + nz(frame.refreshRate) + ' Hz · VBP ' + nz(frame.vbp) + 'H / Vactive ' + nz(frame.resV) + 'H / VFP ' + nz(frame.vfp) + 'H · 1H = ' + lineTimeUs(frame).toFixed(3) + ' us · 帧时间 ' + (frameTimeUs(frame) / 1000).toFixed(3) + ' ms · 本文件为只读查看器，参数不可修改';
 if (DATA.issues && DATA.issues.length) {
   issuesEl.hidden = false;

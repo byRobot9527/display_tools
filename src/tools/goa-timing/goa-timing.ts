@@ -89,6 +89,18 @@ export const SIGNAL_COLORS = [
   '#f2a3c8',
 ]
 
+/** 主题色备选（深色界面下的常用配色） */
+export const THEME_COLORS = [
+  '#000000', '#1f6fc4', '#3b3b52', '#0f6b9c', '#1598c4',
+  '#3a9e73', '#f47c7c', '#f5b356', '#757575', '#f5f5f5',
+]
+
+/** 标准色备选 */
+export const STANDARD_COLORS = [
+  '#c00000', '#ff0000', '#ffc000', '#ffff00', '#92d050',
+  '#00b050', '#00b0f0', '#0070c0', '#002060', '#7030a0',
+]
+
 const nz = (value: unknown): number => {
   const x = Number(value)
   return Number.isFinite(x) ? x : 0
