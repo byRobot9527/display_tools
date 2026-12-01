@@ -11,7 +11,6 @@ import {
   KIND_LABELS,
   SIGNAL_COLORS,
   buildColumns,
-  buildWaveDrom,
   buildWaveform,
   createSignal,
   defaultDisplayConfig,
@@ -26,9 +25,11 @@ import {
   presetSignals,
   totalLines,
 } from './goa-timing'
+import { buildStandaloneHtml, type StandaloneLane } from './goa-standalone'
 
 const STORAGE_KEY = 'goa-timing-config-v1'
 const STASH_KEY = 'goa-timing-stash-v1'
+const MAX_SIGNALS = 40
 
 const frame = ref<FrameConfig>({ resH: 1290, resV: 2772, refreshRate: 120, vbp: 20, vfp: 664 })
 const signals = ref<GoSignal[]>(presetSignals())
@@ -262,15 +263,12 @@ const visibleEdges = computed<VisibleEdge[]>(() => {
   return list
 })
 
-/** 边沿偏移量标注：H 内偏移 us；周期信号只标第一个周期 */
+/** 边沿偏移量标注：H 内偏移 us；周期信号只标第一个周期；统一画在每条波形上方 */
 interface EdgeAnnotation {
   x: number
   y: number
   text: string
   color: string
-  toHigh: boolean
-  /** 同一 lane 内的序号，用于错开上下两行避免重叠 */
-  slot: number
 }
 
 const showEdgeAnnotations = ref(true)
@@ -281,8 +279,7 @@ const edgeAnnotations = computed<EdgeAnnotation[]>(() => {
     const periodic = lane.signal.kind === 'clk' || lane.signal.kind === 'estv'
     // 周期信号只标帧内最早的两条边沿（一个代表性周期），非周期 STV 标全部
     const candidates = periodic ? lane.wave.edges.slice(0, 2) : lane.wave.edges
-    // rise 标在波形上方、fall 标在下方，避免重叠
-    let slot = 0
+    // 所有标注统一放在波形上方同一行；横向过密时跳过，避免文字重叠
     let lastX = -Infinity
     for (const edge of candidates) {
       const loc = locateTime(edge.timeUs)
@@ -294,13 +291,10 @@ const edgeAnnotations = computed<EdgeAnnotation[]>(() => {
       lastX = loc.x
       result.push({
         x: loc.x,
-        y: edge.toHigh ? laneTop(lane.index) + 4 : laneTop(lane.index) + laneH - 4,
+        y: laneTop(lane.index) + 4,
         text: `H${bounds.h}+${offsetUs.toFixed(2)}`,
         color: lane.signal.color,
-        toHigh: edge.toHigh,
-        slot,
       })
-      slot += 1
     }
   }
   return result
@@ -716,19 +710,66 @@ function exportPng() {
   image.src = url
 }
 
-function exportWaveDrom() {
-  const waveJson = buildWaveDrom(signals.value, frame.value, display.value, { sub: 8 })
-  const json = JSON.stringify(waveJson, null, 2)
-  const blob = new Blob([json], { type: 'application/json;charset=utf-8' })
+function exportFileName(): string {
+  return `GOA时序图_${Math.round(Number(frame.value.resH) || 0)}x${Math.round(Number(frame.value.resV) || 0)}_${Math.round(Number(frame.value.refreshRate) || 0)}Hz`
+}
+
+function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
-  link.download = `GOA时序图_${Math.round(Number(frame.value.resH) || 0)}x${Math.round(Number(frame.value.resV) || 0)}_${Math.round(Number(frame.value.refreshRate) || 0)}Hz.json`
+  link.download = filename
   document.body.appendChild(link)
   link.click()
   link.remove()
   setTimeout(() => URL.revokeObjectURL(url), 10000)
-  showProjectMessage('已导出 WaveDrom JSON，可粘贴到 wavedrom.com 渲染')
+}
+
+/** 导出单文件 HTML 查看器：完整保留预览图交互，参数只读，离线可用 */
+function exportHtml() {
+  const standaloneLanes: StandaloneLane[] = lanes.value.map((lane) => ({
+    name: lane.signal.name,
+    color: lane.signal.color,
+    kind: lane.signal.kind,
+    startLevel: lane.wave.startLevel,
+    edges: lane.wave.edges.map((edge) => ({ timeUs: edge.timeUs, toHigh: edge.toHigh, cycle: edge.cycle })),
+  }))
+  const html = buildStandaloneHtml({
+    frame: { ...frame.value },
+    display: JSON.parse(JSON.stringify(display.value)),
+    hWidth: hWidth.value,
+    showEdgeAnnotations: showEdgeAnnotations.value,
+    lanes: standaloneLanes,
+    issues: issues.value.map((issue) => ({ signalName: issue.signalName, message: issue.message })),
+  })
+  downloadBlob(new Blob([html], { type: 'text/html;charset=utf-8' }), `${exportFileName()}.html`)
+  showProjectMessage('已导出独立 HTML 查看器：双击即可离线查看，缩放 / 分段 / 测量功能完整保留，参数不可修改')
+}
+
+/** 导出矢量 PDF：打开打印页，由浏览器「另存为 PDF」输出矢量图形 */
+function exportPdf() {
+  const svg = svgEl.value
+  if (!svg) return
+  const clone = svg.cloneNode(true) as SVGSVGElement
+  clone.removeAttribute('class')
+  clone.setAttribute('width', String(chartWidth.value))
+  clone.setAttribute('height', String(chartHeight.value))
+  const hoverLayer = clone.querySelector('.goa-hover-preview')
+  if (hoverLayer) hoverLayer.remove()
+  const measureLayer = clone.querySelector('.goa-measure-layer')
+  if (measureLayer) measureLayer.remove()
+  const xml = new XMLSerializer().serializeToString(clone)
+  const title = exportFileName()
+  const printHtml = `<!DOCTYPE html><html lang="zh-CN"><head><meta charset="UTF-8"><title>${title}</title><style>@page{size:A4 landscape;margin:8mm}body{margin:0}svg{width:100%;height:auto;display:block}@media print{@page{size:A4 landscape;margin:8mm}}</style></head><body>${xml}<scr` + `ipt>window.onload=function(){setTimeout(function(){window.print()},350)}</scr` + `ipt></body></html>`
+  const win = window.open('', '_blank')
+  if (!win) {
+    showProjectMessage('导出 PDF 失败：请允许弹出窗口')
+    return
+  }
+  win.document.open()
+  win.document.write(printHtml)
+  win.document.close()
+  showProjectMessage('已打开打印页，选择「另存为 PDF」即可得到矢量 PDF')
 }
 
 /* ---------------- 项目时序文件 ---------------- */
@@ -855,7 +896,7 @@ function addPulse(signal: GoSignal) {
 }
 
 function addSignal() {
-  if (signals.value.length >= 24) return
+  if (signals.value.length >= MAX_SIGNALS) return
   const kind = newSignalKind.value
   const fallback = kind === 'stv' ? 'STV' : kind === 'estv' ? 'ESTV' : kind === 'vgh' ? 'VGH' : kind === 'vgl' ? 'VGL' : 'CLK'
   const name = newSignalName.value.trim() || `${fallback}-${signals.value.length + 1}`
@@ -1179,7 +1220,7 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
               <option value="vgh">VGH · 恒高电平</option>
               <option value="vgl">VGL · 恒低电平</option>
             </select>
-            <button type="button" class="secondary-button" :disabled="signals.length >= 24" @click="addSignal">添加</button>
+            <button type="button" class="secondary-button" :disabled="signals.length >= MAX_SIGNALS" @click="addSignal">添加</button>
           </div>
         </div>
       </div>
@@ -1226,8 +1267,9 @@ watch(() => signals.value.map((signal) => signal.id).join(','), () => clearCurso
           <span class="goa-zoom-level">每 H {{ hWidth.toFixed(1) }} px · {{ showLabels ? '已显示行号' : '放大后显示行号' }}</span>
           <div class="goa-export-group" role="group" aria-label="导出时序图">
             <span class="goa-export-label">导出</span>
-            <button type="button" class="secondary-button goa-export" @click="exportWaveDrom">WaveDrom</button>
-            <button type="button" class="primary-button goa-export" @click="exportPng">PNG</button>
+            <button type="button" class="secondary-button goa-export" @click="exportHtml">HTML</button>
+            <button type="button" class="secondary-button goa-export" @click="exportPng">PNG</button>
+            <button type="button" class="primary-button goa-export" title="在打印窗口选择「另存为 PDF」，得到矢量 PDF" @click="exportPdf">PDF 矢量</button>
           </div>
         </div>
 
